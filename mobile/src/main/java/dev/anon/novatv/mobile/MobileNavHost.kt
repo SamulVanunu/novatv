@@ -103,6 +103,7 @@ import dev.anon.novatv.ui.component.NovaPanel
 import dev.anon.novatv.ui.component.NovaPill
 import dev.anon.novatv.ui.component.NovaTapSurface
 import dev.anon.novatv.ui.layout.LocalNovaWindow
+import dev.anon.novatv.ui.layout.NovaGlyph
 import dev.anon.novatv.ui.layout.NovaScaffold
 import dev.anon.novatv.ui.layout.NovaTab
 import dev.anon.novatv.ui.layout.NovaWindow
@@ -138,11 +139,11 @@ private const val MORE_ROUTE = "more-menu"
 
 /** Beş sekme: Canlı, Rehber, Kütüphane, Kayıtlar, Daha. */
 private val Tabs = listOf(
-    NovaTab(key = MobileTabs.LIVE, label = "Canlı", testTag = "tab-live"),
-    NovaTab(key = MobileTabs.GUIDE, label = "Rehber", testTag = "tab-guide"),
-    NovaTab(key = MobileTabs.LIBRARY, label = "Kütüphane", testTag = "tab-library"),
-    NovaTab(key = MobileTabs.RECORDINGS, label = "Kayıtlar", testTag = "tab-recordings"),
-    NovaTab(key = MobileTabs.MORE, label = "Daha", testTag = "tab-more"),
+    NovaTab(key = MobileTabs.LIVE, label = "Canlı", testTag = "tab-live", glyph = NovaGlyph.Live),
+    NovaTab(key = MobileTabs.GUIDE, label = "Rehber", testTag = "tab-guide", glyph = NovaGlyph.Guide),
+    NovaTab(key = MobileTabs.LIBRARY, label = "Kütüphane", testTag = "tab-library", glyph = NovaGlyph.Library),
+    NovaTab(key = MobileTabs.RECORDINGS, label = "Kayıtlar", testTag = "tab-recordings", glyph = NovaGlyph.Recordings),
+    NovaTab(key = MobileTabs.MORE, label = "Daha", testTag = "tab-more", glyph = NovaGlyph.More),
 )
 
 /**

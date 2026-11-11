@@ -34,13 +34,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import dev.anon.novatv.ui.component.NovaTapSurface
 import dev.anon.novatv.ui.theme.NovaColors
 import dev.anon.novatv.ui.theme.NovaType
 
 /** Gezinme sekmeleri: kimlik, etiket ve test etiketi çağırandan gelir. */
-data class NovaTab(val key: String, val label: String, val testTag: String)
+data class NovaTab(
+    val key: String,
+    val label: String,
+    val testTag: String,
+    val glyph: NovaGlyph = NovaGlyph.More,
+)
 
 /** İskeletin gezinme yeri: geniş pencerede yan ray, dar pencerede alt çubuk. */
 enum class NovaNavMode { Rail, Bottom }
@@ -129,9 +135,6 @@ private val IndicatorThickness = 3.dp
 
 /** Ray öğesi yüksekliği: dokunma hedefi ≥48 dp, kural ≥56 dp'yi aşar. */
 private val RailItemHeight = 72.dp
-
-/** Sekme glifi: kutu, yuvarlatılmış kare. */
-private val GlyphSize = 18.dp
 
 /**
  * Alt çubuk: `tabs` eşit pay alır, her biri en az 56 dp yüksek.
@@ -239,15 +242,7 @@ private fun RailTabItem(
     )
 }
 
-/** Soyut glif: yuvarlatılmış kare; ikon kütüphanesi yok, yazının tonunu izler. */
-@Composable
-private fun TabGlyph(color: Color, alpha: Float = 0.75f) {
-    Box(
-        modifier = Modifier
-            .size(GlyphSize)
-            .background(color.copy(alpha = alpha), RoundedCornerShape(5.dp)),
-    )
-}
+
 
 /**
  * Sekme etiketi: kendi öğesinin genişliğine sıkışır, taşmaz.
@@ -260,10 +255,14 @@ private fun TabGlyph(color: Color, alpha: Float = 0.75f) {
 private fun TabLabel(text: String, color: Color, maxLines: Int, modifier: Modifier = Modifier) {
     Text(
         text = text.uppercase(),
-        style = NovaType.Label.copy(color = color),
+        style = NovaType.Label.copy(
+            color = color,
+            fontSize = 10.sp,
+            letterSpacing = 0.8.sp,
+        ),
         maxLines = maxLines,
         softWrap = false,
-        overflow = TextOverflow.Ellipsis,
+        overflow = TextOverflow.Clip,
         textAlign = TextAlign.Center,
         modifier = modifier.fillMaxWidth(),
     )
@@ -331,7 +330,11 @@ private fun TabSurface(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TabGlyph(color = state.contentColor, alpha = 1f)
+                    NovaGlyphIcon(
+                        glyph = tab.glyph,
+                        selected = selected,
+                        contentColor = state.contentColor,
+                    )
                     Spacer(Modifier.height(6.dp))
                     TabLabel(text = tab.label, color = state.contentColor, maxLines = 2)
                 }
@@ -346,7 +349,11 @@ private fun TabSurface(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                TabGlyph(color = state.contentColor, alpha = 1f)
+                NovaGlyphIcon(
+                    glyph = tab.glyph,
+                    selected = selected,
+                    contentColor = state.contentColor,
+                )
                 Spacer(Modifier.height(4.dp))
                 TabLabel(text = tab.label, color = state.contentColor, maxLines = 1)
                 Spacer(Modifier.height(4.dp))
