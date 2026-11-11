@@ -332,6 +332,7 @@ private fun MobileGraph(
                     onOpenMultiwall = { navController.navigate(MultiWallRoutes.of(MOBILE_PANES)) },
                     onOpenSearch = { navController.navigate(SettingsRoutes.SEARCH) },
                     onOpenSettings = { navController.navigate(SettingsRoutes.SETTINGS) },
+                    nowNext = graph.epg,
                     window = window,
                     modifier = Modifier.fillMaxSize(),
                 )

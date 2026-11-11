@@ -48,6 +48,7 @@ import androidx.paging.compose.itemKey
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import dev.anon.novatv.core.model.Channel
+import dev.anon.novatv.core.sync.EpgNowNext
 import dev.anon.novatv.core.sync.RECENT_GROUP_KEY
 import dev.anon.novatv.ui.component.NovaBackground
 import dev.anon.novatv.ui.component.NovaLabel
@@ -83,6 +84,7 @@ fun LiveScreen(
     onOpenMultiwall: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    nowNext: EpgNowNext? = null,
     window: NovaWindow = NovaWindow.Expanded,
     modifier: Modifier = Modifier,
 ) {
@@ -96,6 +98,7 @@ fun LiveScreen(
             state = state,
             channels = channels,
             window = window,
+            nowNext = nowNext,
             onSelectGroup = onSelectGroup,
             onQueryChange = onQueryChange,
             onToggleFavorites = onToggleFavorites,

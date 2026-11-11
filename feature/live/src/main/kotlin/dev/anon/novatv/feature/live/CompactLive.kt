@@ -2,6 +2,7 @@ package dev.anon.novatv.feature.live
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -44,7 +47,9 @@ import androidx.paging.compose.itemKey
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import dev.anon.novatv.core.model.Channel
+import dev.anon.novatv.core.sync.EpgNowNext
 import dev.anon.novatv.core.sync.GroupItem
+import dev.anon.novatv.core.sync.NowNext
 import dev.anon.novatv.core.sync.RECENT_GROUP_KEY
 import dev.anon.novatv.ui.component.NovaBackground
 import dev.anon.novatv.ui.component.NovaPill
@@ -73,6 +78,7 @@ internal fun CompactLive(
     state: LiveUiState,
     channels: LazyPagingItems<Channel>,
     window: NovaWindow,
+    nowNext: EpgNowNext?,
     onSelectGroup: (String?) -> Unit,
     onQueryChange: (String) -> Unit,
     onToggleFavorites: () -> Unit,
@@ -188,6 +194,7 @@ internal fun CompactLive(
                                 favorite = channel.id in state.favoriteIds,
                                 index = index,
                                 showGroup = !singleGroup,
+                                nowNextSource = nowNext,
                                 onClick = { onChannelClick(channel) },
                                 onToggleFavorite = { onToggleFavorite(channel) },
                                 onMore = { onOpenActions(channel) },
@@ -389,9 +396,13 @@ private fun GroupChips(
 }
 
 /**
- * Dokunmatik kanal satırı: logo 44 dp, numara, ad, grup; sağda yıldız ve
- * taşma. Gövdeye dokunmak oynatır; yıldız (48 dp) favoriyi açar/kapatır,
- * taşma (48 dp) TV'nin uzun basış eylem yüzeyini açar. En az 56 dp yüksek.
+ * Dokunmatik kanal satırı: numara, logo, ad ve şimdi/sıradaki.
+ *
+ * Kanal öncelikli düzen: numara sabit sütunda (numara yoksa sütun boş kalır,
+ * ad kaymaz), logo 40 dp, adın altında program aralığı ve 2 dp ilerleme
+ * çubuğu. Rehber yoksa bugünkü grup adı görünür. Gövdeye dokunmak oynatır;
+ * yıldız (48 dp) favoriyi açar/kapatır, taşma (48 dp) TV'nin uzun basış
+ * eylem yüzeyini açar. En az 72 dp yüksek.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -400,11 +411,18 @@ private fun CompactChannelRow(
     favorite: Boolean,
     index: Int,
     showGroup: Boolean,
+    nowNextSource: EpgNowNext?,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onMore: () -> Unit,
     onFocused: () -> Unit,
 ) {
+    // Akış kendi 30 saniyelik nabzıyla tazelenir; satır zamanlayıcı kurmaz.
+    val nowNext by produceState<NowNext?>(null, channel.id) {
+        nowNextSource?.nowNext(channel.id)?.collect { value = it }
+    }
+    val now = nowNext?.now
+    val next = nowNext?.next
     val shape = RoundedCornerShape(8.dp)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -427,46 +445,100 @@ private fun CompactChannelRow(
                 pressedScale = 0.995f,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 72.dp)
                     .onFocusChanged { if (it.isFocused) onFocused() }
                     .testTag("channel-$index"),
             ) {
                 Row(
-                    // Yükseklik dıştaki `heightIn(min = 56.dp)`ten gelir; burada
+                    // Yükseklik dıştaki `heightIn(min = 72.dp)`ten gelir; burada
                     // tekrarlanmaz, yalnız dikey dolgu ile font büyümesine yer kalır.
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 6.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Box(
+                        modifier = Modifier.width(34.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        channel.number?.let { number ->
+                            Text(
+                                text = "#$number",
+                                style = NovaType.Number.copy(color = NovaColors.TextDim),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
                     ChannelLogo(
                         url = channel.logoUrl,
                         name = channel.name,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(40.dp),
+                        fallbackLabel = channel.number?.let { "#$it" },
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            channel.number?.let { number ->
+                        Text(
+                            text = channel.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NovaColors.Text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (now != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val range = programRange(now.startAt, now.endAt)
+                                val title = now.title.takeIf { it.isNotBlank() }
                                 Text(
-                                    text = "#$number",
-                                    style = NovaType.Number.copy(
-                                        color = NovaColors.Accent.copy(alpha = 0.8f),
-                                    ),
+                                    text = if (title == null) {
+                                        "Şimdi · $range"
+                                    } else {
+                                        "Şimdi · $range · $title"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = NovaColors.TextMuted,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                if (next != null) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "→ ${clockText(next.startAt)}",
+                                        fontSize = 11.sp,
+                                        color = NovaColors.TextDim,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
-                            Text(
-                                text = channel.name,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = NovaColors.Text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        if (showGroup && channel.groupName.isNotBlank()) {
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(
+                                        NovaColors.Border.copy(alpha = 0.35f),
+                                        RoundedCornerShape(50),
+                                    ),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(
+                                            liveProgress(
+                                                now.startAt,
+                                                now.endAt,
+                                                System.currentTimeMillis(),
+                                            ),
+                                        )
+                                        .height(2.dp)
+                                        .background(
+                                            NovaColors.Accent.copy(alpha = 0.55f),
+                                            RoundedCornerShape(50),
+                                        ),
+                                )
+                            }
+                        } else if (showGroup && channel.groupName.isNotBlank()) {
                             Text(
                                 text = channel.groupName,
                                 fontSize = 13.sp,
@@ -495,7 +567,7 @@ private fun CompactChannelRow(
         NovaRule(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 72.dp, end = 10.dp),
+                .padding(start = 96.dp, end = 10.dp),
             color = NovaColors.Border.copy(alpha = 0.45f),
         )
     }

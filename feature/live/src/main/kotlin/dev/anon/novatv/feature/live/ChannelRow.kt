@@ -241,15 +241,25 @@ fun ChannelCard(
 }
 
 @Composable
-fun ChannelLogo(url: String?, name: String, modifier: Modifier = Modifier) {
+fun ChannelLogo(
+    url: String?,
+    name: String,
+    modifier: Modifier = Modifier,
+    fallbackLabel: String? = null,
+) {
     val shape = RoundedCornerShape(10.dp)
     val base = modifier
         .clip(shape)
         .background(NovaColors.SurfaceHigh)
         .border(1.dp, NovaColors.Border.copy(alpha = 0.8f), shape)
+    // Yedek etiket çağırandan gelir: kompakt satır harf yerine kanal
+    // numarasını gösterir, TV varsayılanla bugünkü harfi korur.
+    val placeholder: @Composable () -> Unit = {
+        if (fallbackLabel != null) LogoText(fallbackLabel) else LogoLetter(name)
+    }
     if (url.isNullOrBlank()) {
         Box(modifier = base, contentAlignment = Alignment.Center) {
-            LogoLetter(name)
+            placeholder()
         }
     } else {
         SubcomposeAsyncImage(
@@ -257,8 +267,8 @@ fun ChannelLogo(url: String?, name: String, modifier: Modifier = Modifier) {
             contentDescription = null,
             modifier = base,
             contentScale = ContentScale.Fit,
-            loading = { LogoLetter(name) },
-            error = { LogoLetter(name) },
+            loading = { placeholder() },
+            error = { placeholder() },
         )
     }
 }
@@ -271,6 +281,20 @@ private fun LogoLetter(name: String) {
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = NovaColors.TextMuted,
+        )
+    }
+}
+
+/** Yedek etiketin tamamı: `#12` gibi kısa numaralar 40 dp kutuya sığar. */
+@Composable
+private fun LogoText(text: String) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = NovaColors.TextMuted,
+            maxLines = 1,
         )
     }
 }
