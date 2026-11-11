@@ -47,6 +47,10 @@ fun MobileMoreScreen(
     onSettings: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    updateState: MobileUpdateState,
+    versionName: String,
+    onCheckUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     message: String? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -118,12 +122,19 @@ fun MobileMoreScreen(
                     )
                 }
             }
+
+            MobileUpdateSection(
+                state = updateState,
+                versionName = versionName,
+                onCheck = onCheckUpdate,
+                onInstall = onInstallUpdate,
+            )
         }
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         NovaLabel(title)
         content()

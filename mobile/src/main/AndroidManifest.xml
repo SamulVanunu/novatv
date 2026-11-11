@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Uygulama içinden indirilen APK'yı sistem kurulum ekranına vermek için.
+         Sessiz kurulum yok: kullanıcı sistem onayını her zaman görür. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- İzinler, servisler ve WorkManager yapılandırması :app-common manifestinde;
          ikon, tema ve ağ güvenliği kaynakları da :app-common'ta.
          Telefon uygulaması leanback bayrağı, banner ve LEANBACK_LAUNCHER taşımaz. -->
@@ -33,6 +37,18 @@
              :app-common aynı kaydı taşıyor ama lint yalnızca modülün kendi
              manifestine baktığı için burada da gerekli; birleşmede tek kayıt
              olur (aynı yetki, aynı remove). -->
+        <!-- Güncelleme APK'sı cache/updates altında durur; FileProvider
+             olmadan sistem kurulum ekranı dosyayı okuyamaz. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

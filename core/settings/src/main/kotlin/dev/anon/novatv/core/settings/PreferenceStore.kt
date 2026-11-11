@@ -80,6 +80,16 @@ class PreferenceStore(private val dataStore: DataStore<Preferences>) {
     suspend fun setEpgLastSync(playlistId: Long, at: Long) =
         dataStore.edit { it[longPreferencesKey("epg_last_sync_$playlistId")] = at }
 
+    /**
+     * Son güncelleme denetiminin zamanı.
+     *
+     * Açılışta 24 saatte bir ağa çıkmak için tutulur; cihaza özgü bir
+     * damgadır, yedeğe girmez (`BACKUP_KEYS` allowlist).
+     */
+    val updateLastCheck: Flow<Long?> = dataStore.data.map { it[UPDATE_LAST_CHECK] }
+
+    suspend fun setUpdateLastCheck(at: Long) = dataStore.edit { it[UPDATE_LAST_CHECK] = at }
+
     /** Kayıt klasörü tercihi; boşsa uygulamanın dış dizini kullanılır. */
     val recordingFolder: Flow<String?> =
         dataStore.data.map { it[RECORDING_FOLDER]?.takeIf(String::isNotBlank) }
@@ -125,6 +135,7 @@ class PreferenceStore(private val dataStore: DataStore<Preferences>) {
         private val AUTO_START = booleanPreferencesKey("system_auto_start")
         private val SLEEP_MINUTES = intPreferencesKey("system_sleep_minutes")
         private val RECORDING_FOLDER = androidx.datastore.preferences.core.stringPreferencesKey("recording_folder")
+        private val UPDATE_LAST_CHECK = longPreferencesKey("update_last_check")
 
         /**
          * Yedeğe giren anahtarlar; `BackupManager.applySettings` bu kümenin

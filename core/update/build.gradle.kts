@@ -27,8 +27,8 @@ kotlin {
 }
 
 dependencies {
-    // OkHttp `api` kapsamında: istemciyi çağıran da taşıyabilir.
-    implementation(project(":core:network"))
+    // OkHttp `api` kapsamında: istemciyi `:mobile` oluşturup iletiyor.
+    api(project(":core:network"))
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

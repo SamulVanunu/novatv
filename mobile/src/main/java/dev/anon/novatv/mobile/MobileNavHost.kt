@@ -1,5 +1,6 @@
 package dev.anon.novatv.mobile
 
+import android.app.Application
 import android.net.Uri
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -176,10 +178,17 @@ fun MobileNavHost(graph: NovaGraph) {
     // Kaynak sayısı akıştan okunur: kaynak eklenince boş açılış yüzeyi
     // kendiliğinden kalkar, tek seferlik bir bayrağa bağlı değildir. Akış
     // düşerse yukarıda çözülen değere dönülür — sorgu hatası ekranı çökertmez.
-    val sourceCount by graph.playlists.observeAll()
-        .map { playlists -> activeSourceCount(playlists) }
-        .catch { emit(if (resolved.hasSources) 1 else 0) }
-        .collectAsStateWithLifecycle(initialValue = if (resolved.hasSources) 1 else 0)
+    // Akış `remember` ile bir kez kurulur: her yeniden çizimde yeni abonelik
+    // açmak lint hatasıydı ve gereksiz sorgu üretiyordu.
+    val hasSources = resolved.hasSources
+    val sourceCountFlow = remember(graph, hasSources) {
+        graph.playlists.observeAll()
+            .map { playlists -> activeSourceCount(playlists) }
+            .catch { emit(if (hasSources) 1 else 0) }
+    }
+    val sourceCount by sourceCountFlow.collectAsStateWithLifecycle(
+        initialValue = if (hasSources) 1 else 0,
+    )
 
     // Kök hedeflerde kabuk görünür; alt ekranlar tam ekran.
     val entry by navController.currentBackStackEntryAsState()
@@ -342,6 +351,20 @@ private fun MobileGraph(
         composable(MORE_ROUTE) {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
+            // Güncelleme denetimi sekme açılışında bir kez; izin ekranından
+            // dönüşte yarım kalan kurulum sürer.
+            val updateViewModel: MobileUpdateViewModel = viewModel(
+                factory = MobileUpdateViewModel.factory(
+                    context.applicationContext as Application,
+                    graph,
+                ),
+            )
+            val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { updateViewModel.check() }
+            LifecycleResumeEffect(Unit) {
+                updateViewModel.resumeInstall()
+                onPauseOrDispose { }
+            }
             // Son yedek/geri yükleme sonucu; her yolda doldurulur, yoksa
             // hatalı dosya seçimi ekranda hiçbir şey değiştirmiyordu.
             var message by remember { mutableStateOf<String?>(null) }
@@ -394,6 +417,10 @@ private fun MobileGraph(
                         }
                     }
                 },
+                updateState = updateState,
+                versionName = updateViewModel.versionName,
+                onCheckUpdate = { updateViewModel.check(force = true) },
+                onInstallUpdate = updateViewModel::install,
                 message = message,
                 modifier = contentModifier,
             )

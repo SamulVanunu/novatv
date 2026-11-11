@@ -91,6 +91,7 @@ dependencies {
     implementation(project(":core:recording"))
     implementation(project(":core:settings"))
     implementation(project(":core:sync"))
+    implementation(project(":core:update"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

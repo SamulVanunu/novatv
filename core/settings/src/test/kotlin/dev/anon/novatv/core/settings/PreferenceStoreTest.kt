@@ -67,4 +67,12 @@ class PreferenceStoreTest {
         // taşınmaz.
         assertFalse(exported.containsKey("active_profile_id"))
     }
+
+    /** Güncelleme damgası cihazın kendi ağ geçmişidir; yedeğe girmez. */
+    @Test
+    fun guncellemeDamgasiYedegeGirmez() = runBlocking {
+        store.setUpdateLastCheck(1_700_000_000_000L)
+        assertEquals(1_700_000_000_000L, store.updateLastCheck.first()!!)
+        assertFalse(store.exportValues().containsKey("update_last_check"))
+    }
 }
