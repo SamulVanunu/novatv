@@ -407,6 +407,16 @@ internal fun formTypeLabel(type: PlaylistType): String = when (type) {
     PlaylistType.STALKER -> "Stalker Portal"
 }
 
+/**
+ * Telefon formundaki tür çipleri üç eşit sütuna bölünür; tam etiket 16 sp'de
+ * kesilir. Kısaltma türü hâlâ ayırt eder, ayrıntı ipucu satırında yazılır.
+ */
+internal fun compactTypeLabel(type: PlaylistType): String = when (type) {
+    PlaylistType.XTREAM -> "Xtream"
+    PlaylistType.M3U -> "M3U"
+    PlaylistType.STALKER -> "Stalker"
+}
+
 internal val PlaylistFormState.typeHint: String
     get() = when (type) {
         PlaylistType.XTREAM -> "Sunucu adresi, kullanıcı adı ve şifre ile kanal listesi alınır."

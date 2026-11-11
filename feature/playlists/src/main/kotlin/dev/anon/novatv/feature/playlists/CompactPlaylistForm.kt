@@ -2,7 +2,6 @@ package dev.anon.novatv.feature.playlists
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -282,21 +281,21 @@ private fun CompactFormHeader(state: PlaylistFormState) {
     }
 }
 
-/** Yatay kaydırılan tür çipleri: Xtream, M3U, Stalker. */
+/** Üç eşit tür çipi: Xtream, M3U, Stalker. Kaydırma yok, üçü de tam görünür. */
 @Composable
 private fun CompactTypeSelector(type: PlaylistType, onType: (PlaylistType) -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PlaylistType.entries.forEach { entry ->
             NovaPill(
-                label = formTypeLabel(entry),
+                label = compactTypeLabel(entry),
                 onClick = { onType(entry) },
                 selected = type == entry,
-                modifier = Modifier.heightIn(min = CompactControlHeight),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = CompactControlHeight),
                 testTag = "type-${entry.name}",
             )
         }
