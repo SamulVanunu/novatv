@@ -60,7 +60,7 @@ class EpgRepository(
     private val preferences: PreferenceStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: ZoneId = ZoneId.systemDefault(),
-) {
+) : EpgNowNext {
 
     /** Son rehber senkronu [maxAgeMs]'den eskiyse yeniler. */
     suspend fun syncIfStale(playlistId: Long, maxAgeMs: Long = STALE_AFTER_MS): EpgSyncResult {
@@ -287,7 +287,7 @@ class EpgRepository(
      * Şimdi/sıradaki. Program bitişinde sorgunun kendiliğinden ilerlemesi için
      * 30 saniyelik nabız akışı kullanılır.
      */
-    fun nowNext(channelId: Long): Flow<NowNext> =
+    override fun nowNext(channelId: Long): Flow<NowNext> =
         ticker().flatMapLatest { now ->
             combine(
                 db.epgDao().observeCurrent(channelId, now),
