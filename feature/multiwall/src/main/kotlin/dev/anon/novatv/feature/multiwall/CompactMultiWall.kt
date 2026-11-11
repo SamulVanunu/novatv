@@ -7,21 +7,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,7 +32,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import dev.anon.novatv.core.player.PlaybackController
 import dev.anon.novatv.ui.component.NovaBackground
-import dev.anon.novatv.ui.component.NovaBadge
 import dev.anon.novatv.ui.component.NovaLabel
 import dev.anon.novatv.ui.component.NovaPill
 import dev.anon.novatv.ui.component.NovaRule
@@ -47,10 +46,11 @@ import dev.anon.novatv.ui.theme.NovaType
 /**
  * Çoklu ekranın telefon/tablet düzeni.
  *
- * Her zaman iki kutu, alt alta ve 16:9; kullanıcı 4'lü düzeni seçerse
- * kutuların üstünde "Telefonda küçük" rozeti çıkar, yine iki kutu çizilir.
- * Kutu dokunuşı, kanal seçici ve temizleme TV'dekiyle aynı davranır;
- * oynatıcı denetleyicileri [MultiWallScreen]'teki ortak listeden gelir.
+ * Her zaman iki kutu, alt alta ve kalan yüksekliği eşit paylaşır; kaydırma
+ * yoktur. Kullanıcı 4'lü düzeni seçerse kutuların üstünde tek satır bilgi
+ * çıkar, yine iki kutu çizilir. Kutu dokunuşı, kanal seçici ve temizleme
+ * TV'dekiyle aynı davranır; oynatıcı denetleyicileri [MultiWallScreen]'teki
+ * ortak listeden gelir.
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -111,18 +111,22 @@ internal fun CompactMultiWall(
                 NovaRule(Modifier.fillMaxWidth())
 
                 if (state.layout == 4) {
-                    Spacer(Modifier.height(spacing.gap))
-                    NovaBadge(text = "Telefonda iki kutu", color = NovaColors.Warning)
+                    Text(
+                        text = "Telefonda iki kutu · 4'lü düzen TV'de",
+                        style = NovaType.Small.copy(color = NovaColors.Warning),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 Spacer(Modifier.height(spacing.gap))
 
-                // İki kutu 16:9 alt alta; dar dikey ekranda liste kaydırılır.
+                // İki kutu kalan yüksekliği eşit paylaşır; küçük ekranda
+                // kaydırma yerine alan daralır, video ortalanır.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                        .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(spacing.gap),
                 ) {
                     CompactPane(
@@ -132,7 +136,7 @@ internal fun CompactMultiWall(
                         onFocus = onFocus,
                         onOpenPicker = onOpenPicker,
                         onClear = onClear,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                     CompactPane(
                         index = 1,
@@ -141,7 +145,7 @@ internal fun CompactMultiWall(
                         onFocus = onFocus,
                         onOpenPicker = onOpenPicker,
                         onClear = onClear,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                 }
 
@@ -216,41 +220,71 @@ private fun CompactPane(
                     .background(Color.Black.copy(alpha = 0.55f))
                     .padding(horizontal = spacing.gap, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .background(
+                            if (focused) NovaColors.Accent else NovaColors.TextDim,
+                            RoundedCornerShape(50),
+                        ),
+                )
                 Text(
-                    text = channel?.name ?: "Kutu ${index + 1} · boş",
+                    text = paneCaption(channel?.name, index),
                     style = NovaType.Small.copy(fontSize = 13.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (focused) {
-                    Text(
-                        text = if (channel == null) "Kanal seç" else "Ses açık",
-                        style = NovaType.Number.copy(fontSize = 11.sp, color = NovaColors.Accent),
-                    )
-                }
-            }
-
-            if (channel != null) {
-                // NovaPill varsayılan olarak şeffaf; parlak bir görüntü üstünde
-                // yazı kayboluyordu. Düğme opak bir çip zeminine oturur.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(spacing.gap)
-                        .background(NovaColors.Background.copy(alpha = 0.92f), shape)
-                        .padding(2.dp),
-                ) {
-                    NovaPill(
-                        label = "Kanalı kaldır",
+                if (channel != null) {
+                    CompactGlyphButton(
+                        glyph = "×",
+                        contentDescription = "Kanalı kaldır",
                         onClick = { onClear(index) },
-                        modifier = Modifier.heightIn(min = 48.dp),
                         testTag = "multiwall-clear-$index",
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Kutu başlığı: kanal adı varsa kendisi, yoksa numaralı boş metni.
+ * Odak işareti ayrı çizilir; başlık metni odaktan bağımsızdır.
+ */
+internal fun paneCaption(channelName: String?, index: Int): String =
+    channelName ?: "Kutu ${index + 1} · boş"
+
+/** 48 dp glif düğmesi: `:feature:live`'daki kopya modül dışına açılmıyor. */
+@Composable
+private fun CompactGlyphButton(
+    glyph: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    NovaTapSurface(
+        onClick = onClick,
+        modifier = Modifier
+            .size(48.dp)
+            .semantics { this.contentDescription = contentDescription }
+            .testTag(testTag),
+        shape = RoundedCornerShape(50),
+        containerColor = Color.Black.copy(alpha = 0.35f),
+        contentColor = NovaColors.Text,
+        focusedContainerColor = NovaColors.Focus,
+        focusedContentColor = NovaColors.FocusInk,
+        pressedContainerColor = NovaColors.Focus,
+        pressedContentColor = NovaColors.FocusInk,
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = glyph,
+                fontSize = 20.sp,
+                maxLines = 1,
+            )
         }
     }
 }
