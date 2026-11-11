@@ -40,31 +40,24 @@ hızlı kaydırılır.
   satırın sağında soluk `→ 22:00` olarak.
 - Favori ve taşma düğmeleri 48 dp kalır (değişmez).
 
-Veri: rehber `EpgRepository`'de okunur (bugün yalnız yazıyor). Yeni okuma
-sözleşmesi:
-
-```kotlin
-data class NowNext(val now: EpgProgram?, val next: EpgProgram?)
-
-fun observeNowNext(channelId: Long, from: Long): Flow<NowNext>
-```
-
-`from` çağıran taraftan gelir; ekran 30 saniyede bir "şimdi"yi tazeler, böylece
-N satır için N zamanlayıcı kurulmaz. Sorgu `EpgDao.observeWindow(channelId,
-from, from + 4h)` üzerinden tek akıştır.
+Veri: **uygulama sırasında düzeltildi** — `EpgRepository` rehberi yalnız
+yazmıyor; `NowNext(now, next)` ve `nowNext(channelId)` zaten var
+(`EpgRepository.kt:45`, `:290`). İkincisi 30 saniyelik nabızla
+`observeCurrent` / `observeNext` sorgularını birleştirir. Bu yüzden ekran
+kendi zamanlayıcısını kurmaz ve `from` parametresi yoktur.
 
 `core:sync` içinde küçük bir arayüz durur:
 
 ```kotlin
 fun interface EpgNowNext {
-    fun observe(channelId: Long, from: Long): Flow<NowNext>
+    fun nowNext(channelId: Long): Flow<NowNext>
 }
 ```
 
-`EpgRepository` bunu uygular. `feature:live` bugün `core:sync`'e bağlı; yeni
-bağımlılık yok. `LiveScreen` imzasına **varsayılanı `null`** olan
-`nowNext: EpgNowNext?` parametresi eklenir; TV çağrısı onu geçmez, TV gövdesi
-aynı kalır.
+`EpgRepository` bunu uygular (mevcut `nowNext` yalnız `override` alır).
+`feature:live` bugün `core:sync`'e bağlı; yeni bağımlılık yok. `LiveScreen`
+imzasına **varsayılanı `null`** olan `nowNext: EpgNowNext?` parametresi
+eklenir; TV çağrısı onu geçmez, TV gövdesi aynı kalır.
 
 ## 3. Gezinme: ikonlar ve etiketler
 

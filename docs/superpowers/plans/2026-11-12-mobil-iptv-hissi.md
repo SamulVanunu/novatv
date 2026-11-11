@@ -143,80 +143,57 @@ git commit -m "feat(mobil): sekmelere gerçek ikonlar, etiketleri sığdır"
 
 ### Task 2: Rehber okuma sözleşmesi (`EpgNowNext`)
 
+> **Uygulama sırasında düzeltildi.** Planın ilk hali "rehber bugün yalnız
+> yazıyor" varsayıyordu; yanlış. `EpgRepository` zaten `data class NowNext`
+> (`EpgRepository.kt:45`) ve `fun nowNext(channelId: Long): Flow<NowNext>`
+> (`:290`) taşıyor; ikincisi 30 saniyelik nabızla `observeCurrent` /
+> `observeNext` sorgularını birleştiriyor. Bu yüzden ikinci bir model, ikinci
+> bir sorgu ve `from` parametresi eklenmez; yalnız arayüz köprüsü eklenir.
+> Spec §2'nin niyeti (kanal başına şimdi/sıradaki, 30 saniyede tazeleme)
+> aynen korunur.
+
 **Files:**
 - Create: `core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgNowNext.kt`
-- Modify: `core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgRepository.kt` (sınıf imzası + üye)
-- Test: `core/sync/src/test/kotlin/dev/anon/novatv/core/sync/EpgNowNextTest.kt`
+- Modify: `core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgRepository.kt:52` (sınıf imzası), `:290` (`override`)
 
 **Interfaces:**
-- Produces: `data class NowNext(val now: EpgProgram?, val next: EpgProgram?)`
-- Produces: `fun interface EpgNowNext { fun observe(channelId: Long, from: Long): Flow<NowNext> }`
-- Produces: `internal fun nowNextAt(programs: List<EpgProgram>, at: Long): NowNext`
+- Produces: `fun interface EpgNowNext { fun nowNext(channelId: Long): Flow<NowNext> }`
 - Produces: `class EpgRepository(...) : EpgNowNext`
+- Korunur: mevcut `NowNext(now, next)` ve `nowNext(channelId)` gövdesi
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Arayüzü ekle**
+
+`EpgNowNext.kt` yalnız arayüzü taşır (model `EpgRepository.kt`'de kalır):
 
 ```kotlin
-class EpgNowNextTest {
-    private fun program(start: Long, end: Long, title: String) = EpgProgram(
-        epgChannelId = 1, channelId = 7, startAt = start, endAt = end, title = title,
-    )
-
-    @Test
-    fun `sinirda biten program simdi degildir`() {
-        val p = program(100, 200, "A")
-        assertNull(nowNextAt(listOf(p), at = 200).now)
-    }
-
-    @Test
-    fun `icerde olan program simdi, sonrakisi siradaki`() {
-        val a = program(100, 300, "A")
-        val b = program(300, 400, "B")
-        assertEquals(NowNext(a, b), nowNextAt(listOf(a, b), at = 150))
-    }
-
-    @Test
-    fun `rehber bossa ikisi de null`() {
-        assertEquals(NowNext(null, null), nowNextAt(emptyList(), at = 150))
-    }
+/** Canlı listenin kanal başına "şimdi / sıradaki" kaynağı. */
+fun interface EpgNowNext {
+    /**
+     * Kanalın şimdiki ve sıradaki programı. Akış kendi 30 saniyelik
+     * nabzıyla ilerler; çağıran zamanlayıcı kurmaz.
+     */
+    fun nowNext(channelId: Long): Flow<NowNext>
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Depoyu bağla**
 
-Run: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :core:sync:testDebugUnitTest --tests '*EpgNowNextTest*' --max-workers=2`
-Expected: FAIL — `nowNextAt` unresolved.
+`EpgRepository` sınıf bildirimine `: EpgNowNext`, mevcut `nowNext`
+fonksiyonuna `override` eklenir. Gövde, sorgular ve `ticker()` değişmez.
+Başka hiçbir dosya değişmez.
 
-- [ ] **Step 3: Implement**
+- [ ] **Step 3: Derle ve doğrula**
 
-`EpgNowNext.kt`: model + arayüz + `nowNextAt` (sıralı listede
-`startAt <= at && endAt > at` olan ilk program "şimdi"; `startAt > at` olan
-ilk program "sıradaki"; liste sırasız gelebilir, `sortedBy { it.startAt }`).
+Run: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :core:sync:testDebugUnitTest --max-workers=2`
+Expected: BUILD SUCCESSFUL; mevcut `core:sync` testleri yeşil. Yeni davranış
+yok, yeni test yok: tip sistemi sözleşmeyi zaten zorunlu kılıyor, gerçek veri
+Task 8'in cihaz turunda görülür.
 
-`EpgRepository`: `class EpgRepository(...) : EpgNowNext` ve
-
-```kotlin
-override fun observe(channelId: Long, from: Long): Flow<NowNext> =
-    db.epgDao().observeWindow(listOf(channelId), from, from + 4 * 60 * 60 * 1000L)
-        .map { rows -> nowNextAt(rows.map { it.toModel() }, from) }
-```
-
-(`db.epgDao()` mevcut erişimcinin adı; `EpgDao.observeWindow` imzası
-`(channelIds: List<Long>, from: Long, to: Long)`, dönüşü
-`Flow<List<EpgProgramEntity>>`. `EpgProgramEntity.toModel()` zaten
-`core/database/.../mapper/Mappers.kt` içinde var; `:core:database`
-`core:sync`'te `api` kapsamında, ek bağımlılık gerekmez.)
-
-- [ ] **Step 4: Run tests**
-
-Run: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :core:sync:testDebugUnitTest --tests '*EpgNowNextTest*' --max-workers=2`
-Expected: 3 test PASS.
-
-- [ ] **Step 5: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
-git add core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgNowNext.kt core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgRepository.kt core/sync/src/test/kotlin/dev/anon/novatv/core/sync/EpgNowNextTest.kt
-git commit -m "feat(rehber): kanal icin simdi/siradaki okuma sozlesmesi"
+git add core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgNowNext.kt core/sync/src/main/kotlin/dev/anon/novatv/core/sync/EpgRepository.kt
+git commit -m "feat(rehber): canli liste icin simdi/siradaki arayuzu"
 ```
 
 ---
@@ -231,7 +208,7 @@ git commit -m "feat(rehber): kanal icin simdi/siradaki okuma sozlesmesi"
 - Test: `feature/live/src/test/kotlin/dev/anon/novatv/feature/live/LiveProgramTextTest.kt`
 
 **Interfaces:**
-- Consumes: `EpgNowNext`, `NowNext`, `EpgProgram` (Task 2)
+- Consumes: `EpgNowNext`, `NowNext` (Task 2; `NowNext` zaten `EpgRepository.kt`'de)
 - Produces: `internal fun programRange(startAt: Long, endAt: Long, zone: ZoneId = ZoneId.systemDefault()): String` → `"21:00–22:00"`
 - Produces: `internal fun liveProgress(startAt: Long, endAt: Long, at: Long): Float` → `0f..1f`, sıfır uzunlukta `0f`
 - Produces: `LiveScreen(..., nowNext: EpgNowNext? = null, ...)`
@@ -273,22 +250,17 @@ Expected: FAIL — `programRange` unresolved.
 
 - [ ] **Step 3: Implement row data**
 
-`CompactLive`: `now` tiki
-
-```kotlin
-val now by produceState(System.currentTimeMillis()) {
-    while (true) { delay(30_000); value = System.currentTimeMillis() }
-}
-```
-
 `CompactLive` imzasına `nowNext: EpgNowNext?` eklenir ve her satıra
 `nowNextSource = nowNext` ile geçirilir. `CompactChannelRow` içinde:
 
 ```kotlin
-val nowNext by produceState<NowNext?>(null, channel.id, now) {
-    if (nowNextSource != null) nowNextSource.observe(channel.id, now).collect { value = it }
+val nowNext by produceState<NowNext?>(null, channel.id) {
+    nowNextSource?.nowNext(channel.id)?.collect { value = it }
 }
 ```
+
+Ekran kendi zamanlayıcısını kurmaz: `EpgNowNext` akışı 30 saniyede bir
+kendini tazeler (Task 2 notu).
 
 Satır düzeni: en az 72 dp yükseklik, dikey ortalı; 34 dp numara sütunu
 (`#12`, `NovaType.Number`, `NovaColors.TextDim`, sağa yaslı; numara yoksa
