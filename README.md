@@ -14,7 +14,7 @@ Aynı gövdeden iki uygulama çıkar, yan yana kurulur:
 | TV | `dev.anon.novatv` | Yayın | Kumanda (D-pad), Leanback |
 | Telefon/tablet | `dev.anon.novatv.mobile` | NovaTV Mobil | Dokunma, ≥48 dp hedefler |
 
-Sürüm `0.1.0`, `minSdk 23`, `targetSdk 35`, `compileSdk 36`. Dağıtım sideload
+TV `0.1.0`, mobil `0.1.1`; `minSdk 23`, `targetSdk 35`, `compileSdk 36`. Dağıtım sideload
 APK iledir; mağaza yayını yoktur.
 
 ## Özellikler
@@ -26,6 +26,8 @@ APK iledir; mağaza yayını yoktur.
 - Kayıt (Media3 + WorkManager), çoklu ekran (TV 4, telefon 2 kutu).
 - Görünüm: tema, yazı boyutu, saat biçimi, AFR, açılışta başlatma.
 - Yedek al / geri yükle — yalnız görünüm ve profil adları; kaynaklar taşınmaz.
+- Mobil: uygulama içinden güncelleme — GitHub sürümlerini denetler, APK'yı
+  SHA-256 ile doğrular ve sistem kurulum ekranına verir (sessiz kurulum yok).
 
 ## Derleme
 
@@ -51,7 +53,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew test
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :mobile:lintVitalRelease
 ```
 
-`0.1.0` durumu: 401 birim testi, 0 hata. Cihaz turları Android 15 TV
+`0.1.1` durumu: 441 test çalıştırması (debug + release + JVM), 0 hata. Cihaz turları Android 15 TV
 emülatöründe (D-pad) ve Pixel 6 profilinde (dokunma) yapıldı.
 
 ## Modüller
@@ -61,7 +63,7 @@ emülatöründe (D-pad) ve Pixel 6 profilinde (dokunma) yapıldı.
 | `app` | TV kabuğu: `MainActivity`, `NovaNavHost`, Leanback manifesti |
 | `mobile` | Telefon kabuğu: `MobileMainActivity`, `MobileNavHost` |
 | `app-common` | Ortak rotalar, Room, senkron, oynatma, kayıt, yedek, grafik |
-| `core/*` | Veri, kaynak istemcileri (Xtream/M3U/Stalker), ayarlar, EPG |
+| `core/*` | Veri, kaynak istemcileri (Xtream/M3U/Stalker), ayarlar, EPG, güncelleme |
 | `feature/*` | Canlı, EPG, kütüphane, oynatıcı, kayıt, çoklu ekran, ayarlar |
 | `ui` | `NovaWindow` (Compact/Medium/Expanded), `NovaScaffold`, tema, bileşenler |
 
@@ -84,6 +86,8 @@ veya parola yoktur; testlerde yalnız Demo/Mock değerler kullanılır.
 ## Bilinen sınırlar
 
 - Tablette 1066 dp (3 sütun, tam sayfa detay) düzeni henüz cihazda turlanmadı.
+- Mobil güncelleme yalnız imzalı sürümleri kurar; imza uyuşmazsa Android
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` verir (aynı anahtar kullanılmalı).
 - Mobil kabuk için instrumented test yok; rota/geri davranışı birim testleri
   ve cihaz turuyla korunuyor.
 - Film oynatıcısından dönüş kütüphaneye iner (detay ekran durumunda).
