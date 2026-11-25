@@ -55,6 +55,12 @@ fun SettingsScreen(
     onOpenRecordings: () -> Unit,
     onBack: () -> Unit,
     window: NovaWindow = NovaWindow.Expanded,
+    /**
+     * "Açılışta başlat" satırı. Varsayılan `true` (televizyon); telefon
+     * uygulaması `false` verir — davranış hem izin ister hem de telefonda
+     * işe yaramaz.
+     */
+    showAutoStart: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -75,6 +81,7 @@ fun SettingsScreen(
             onEpgWindowDays = onEpgWindowDays,
             onAutoFrameRate = onAutoFrameRate,
             onAutoStart = onAutoStart,
+            showAutoStart = showAutoStart,
             onSleepMinutes = onSleepMinutes,
             onBackup = onBackup,
             onRestore = onRestore,
@@ -95,6 +102,7 @@ fun SettingsScreen(
             onEpgWindowDays = onEpgWindowDays,
             onAutoFrameRate = onAutoFrameRate,
             onAutoStart = onAutoStart,
+            showAutoStart = showAutoStart,
             onSleepMinutes = onSleepMinutes,
             onBackup = onBackup,
             onRestore = onRestore,
@@ -130,6 +138,7 @@ private fun TvSettings(
     onSearch: () -> Unit,
     onOpenRecordings: () -> Unit,
     onBack: () -> Unit,
+    showAutoStart: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val appearance = state.appearance
@@ -253,14 +262,16 @@ private fun TvSettings(
                             selected = appearance.autoFrameRate,
                             testTag = "settings-afr",
                         )
-                        NovaPill(
-                            label = if (appearance.autoStart) "Açılışta başlat" else "Açılışta başlatma",
-                            onClick = { onAutoStart(!appearance.autoStart) },
-                            selected = appearance.autoStart,
-                            testTag = "settings-autostart",
-                        )
+                        if (showAutoStart) {
+                            NovaPill(
+                                label = if (appearance.autoStart) "Açılışta başlat" else "Açılışta başlatma",
+                                onClick = { onAutoStart(!appearance.autoStart) },
+                                selected = appearance.autoStart,
+                                testTag = "settings-autostart",
+                            )
+                        }
                     }
-                    if (appearance.autoStart && !overlayGranted) {
+                    if (showAutoStart && appearance.autoStart && !overlayGranted) {
                         Text(
                             text = "Açılışta başlatma için \"Diğer uygulamaların üzerinde göster\" iznini verin.",
                             style = NovaType.Small.copy(color = NovaColors.Warning),

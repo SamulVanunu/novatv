@@ -63,6 +63,7 @@ internal fun CompactSettings(
     onEpgWindowDays: (Int) -> Unit,
     onAutoFrameRate: (Boolean) -> Unit,
     onAutoStart: (Boolean) -> Unit,
+    showAutoStart: Boolean = true,
     onSleepMinutes: (Int) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
@@ -174,14 +175,16 @@ internal fun CompactSettings(
                             fillWidth = true,
                             testTag = "settings-afr",
                         )
-                        CompactSettingPill(
-                            label = if (appearance.autoStart) "Açılışta başlat" else "Açılışta başlatma",
-                            onClick = { onAutoStart(!appearance.autoStart) },
-                            selected = appearance.autoStart,
-                            fillWidth = true,
-                            testTag = "settings-autostart",
-                        )
-                        if (appearance.autoStart && !overlayGranted) {
+                        if (showAutoStart) {
+                            CompactSettingPill(
+                                label = if (appearance.autoStart) "Açılışta başlat" else "Açılışta başlatma",
+                                onClick = { onAutoStart(!appearance.autoStart) },
+                                selected = appearance.autoStart,
+                                fillWidth = true,
+                                testTag = "settings-autostart",
+                            )
+                        }
+                        if (showAutoStart && appearance.autoStart && !overlayGranted) {
                             Text(
                                 text = "Açılışta başlatma için \"Diğer uygulamaların üzerinde göster\" iznini verin.",
                                 style = NovaType.Small.copy(color = NovaColors.Warning),

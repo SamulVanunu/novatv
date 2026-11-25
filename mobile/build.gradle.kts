@@ -107,7 +107,9 @@ dependencies {
     implementation(project(":core:recording"))
     implementation(project(":core:settings"))
     implementation(project(":core:sync"))
-    implementation(project(":core:update"))
+    // Güncelleme akışı yalnız GitHub kanalında: Play sürümü kendi APK'sını
+    // indirip kurmaz, bu yüzden `:core:update` o çeşniye derlenmez.
+    "githubImplementation"(project(":core:update"))
     implementation(project(":core:entitlement"))
 
     // Play Billing yalnız Play çeşnisinde derlenir; GitHub APK'sında ne

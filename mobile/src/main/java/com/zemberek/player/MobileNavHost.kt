@@ -406,20 +406,6 @@ private fun MobileGraph(
         composable(MORE_ROUTE) {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
-            // Güncelleme denetimi sekme açılışında bir kez; izin ekranından
-            // dönüşte yarım kalan kurulum sürer.
-            val updateViewModel: MobileUpdateViewModel = viewModel(
-                factory = MobileUpdateViewModel.factory(
-                    context.applicationContext as Application,
-                    graph,
-                ),
-            )
-            val updateState by updateViewModel.state.collectAsStateWithLifecycle()
-            LaunchedEffect(Unit) { updateViewModel.check() }
-            LifecycleResumeEffect(Unit) {
-                updateViewModel.resumeInstall()
-                onPauseOrDispose { }
-            }
             // Son yedek/geri yükleme sonucu; her yolda doldurulur, yoksa
             // hatalı dosya seçimi ekranda hiçbir şey değiştirmiyordu.
             var message by remember { mutableStateOf<String?>(null) }
@@ -480,10 +466,6 @@ private fun MobileGraph(
                         }
                     }
                 },
-                updateState = updateState,
-                versionName = updateViewModel.versionName,
-                onCheckUpdate = { updateViewModel.check(force = true) },
-                onInstallUpdate = updateViewModel::install,
                 message = message,
                 modifier = contentModifier,
             )
@@ -926,21 +908,10 @@ private fun MobileGraph(
                 onEpgRowHeight = viewModel::setEpgRowHeight,
                 onEpgWindowDays = viewModel::setEpgWindowDays,
                 onAutoFrameRate = viewModel::setAutoFrameRate,
-                onAutoStart = { enabled ->
-                    viewModel.setAutoStart(enabled)
-                    // Android 10+ arka plandan etkinlik açmayı kısıtlar; tek
-                    // kullanıcı-onaylı istisna üstte gösterme izni.
-                    if (enabled && !android.provider.Settings.canDrawOverlays(context)) {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    android.net.Uri.parse("package:${context.packageName}"),
-                                ),
-                            )
-                        }
-                    }
-                },
+                // Telefonda açılışta başlatma yok: üstte gösterme izni isteyen
+                // bir davranış Play'de gerekçelendirilemez (tasarım §15).
+                showAutoStart = false,
+                onAutoStart = viewModel::setAutoStart,
                 onSleepMinutes = viewModel::setSleepMinutes,
                 onBackup = {
                     if (hasDocumentPicker(context)) {

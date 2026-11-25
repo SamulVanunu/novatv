@@ -2,13 +2,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Uygulama içinden indirilen APK'yı sistem kurulum ekranına vermek için.
-         Sessiz kurulum yok: kullanıcı sistem onayını her zaman görür. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
     <!-- İzinler, servisler ve WorkManager yapılandırması :app-common manifestinde;
          ikon, tema ve ağ güvenliği kaynakları da :app-common'ta.
-         Telefon uygulaması leanback bayrağı, banner ve LEANBACK_LAUNCHER taşımaz. -->
+         Telefon uygulaması leanback bayrağı, banner ve LEANBACK_LAUNCHER taşımaz.
+
+         Play'e çıkarken temizlenenler (tasarım §15):
+          - `SYSTEM_ALERT_WINDOW`: ekran üstü katman bir televizyon alışkanlığıdır;
+            telefonda gerekçesi yok. `AutoStartReceiver` kaydı da kaldırılıyor.
+          - `REQUEST_INSTALL_PACKAGES` ve güncelleme `FileProvider`'ı yalnız
+            `github` çeşnisinde durur (kendi APK'mızı kendimiz kurarız; Play'de
+            güncellemeyi Mağaza yapar).
+         `RECEIVE_BOOT_COMPLETED` kalır: yeniden başlatma sonrası yarım kalan
+         kayıtlar ve rehber hatırlatıcıları o yayına bağlı. -->
+    <uses-permission
+        android:name="android.permission.SYSTEM_ALERT_WINDOW"
+        tools:node="remove" />
+
     <application
         android:name=".MobileApplication"
         android:allowBackup="false"
@@ -32,23 +41,15 @@
             </intent-filter>
         </activity>
 
-        <!-- WorkManager: varsayılan başlatıcı kaldırılır, `MobileApplication`
-             (NovaApplication üzerinden) Configuration.Provider sağlar.
-             :app-common aynı kaydı taşıyor ama lint yalnızca modülün kendi
-             manifestine baktığı için burada da gerekli; birleşmede tek kayıt
-             olur (aynı yetki, aynı remove). -->
-        <!-- Güncelleme APK'sı cache/updates altında durur; FileProvider
-             olmadan sistem kurulum ekranı dosyayı okuyamaz. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updates"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/update_paths" />
-        </provider>
+        <!-- Açılışta başlatma bir televizyon davranışı; telefon uygulamasında
+           sunılmaz. :app-common aynı kaydı taşıyor, lint yalnız bu manifeste
+           baktığı için kaldırma burada yineleniyor. -->
+        <receiver
+            android:name="dev.anon.novatv.app.common.AutoStartReceiver"
+            tools:node="remove" />
 
+        <!-- WorkManager: varsayılan başlatıcı kaldırılır, `MobileApplication`
+             (NovaApplication üzerinden) Configuration.Provider sağlar. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

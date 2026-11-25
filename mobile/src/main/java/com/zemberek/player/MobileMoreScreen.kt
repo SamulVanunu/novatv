@@ -55,10 +55,6 @@ fun MobileMoreScreen(
     onSettings: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
-    updateState: MobileUpdateState,
-    versionName: String,
-    onCheckUpdate: () -> Unit,
-    onInstallUpdate: () -> Unit,
     message: String? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -143,12 +139,9 @@ fun MobileMoreScreen(
                 }
             }
 
-            MobileUpdateSection(
-                state = updateState,
-                versionName = versionName,
-                onCheck = onCheckUpdate,
-                onInstall = onInstallUpdate,
-            )
+            // Güncelleme bölümü kanala göre değişir: GitHub'da sürüm denetimi
+            // ve kurulum, Play'de boş (`MoreUpdate` çeşnide tanımlı).
+            MoreUpdate()
         }
     }
 }
