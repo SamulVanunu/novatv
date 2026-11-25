@@ -51,10 +51,12 @@ GitHub sürümü eskisi gibi kendi kendine güncellenebiliyor.
 - **AAB + Play App Signing:** yeni uygulamalar bundle ister; Play uygulamanın
   imzalama anahtarını kendisi tutar, bizim anahtar yükleme anahtarı olur.
 - **Paket adı ilk yüklemede kilitlenir:** `applicationId` sonradan değişmez.
-- **`targetSdk`:** şu an 35. Play'in yeni yükleme/güncellemeler için istenen
-  asgari seviye 31 Ağustos 2026 sonrası yükselmiş olabilir (36 gibi). Bunu
-  yüklemeden önce Play Console'un kendisinden doğrulamak gerekiyor; tasarım
-  kararı: doğrulanana kadar 35 kalır, gerekirse bu işin içinde yükseltilir.
+- **`targetSdk`:** mobil **36**. Play'in yayımladığı kural (26.11.2026'da
+  `developer.android.com/google/play/requirements/target-sdk` adresinden
+  okundu): 31 Ağustos 2026'dan itibaren yeni uygulamalar ve güncellemeler
+  Android 16 (API 36) hedeflemek zorunda; TV uygulamaları için eşik API 34,
+  eskiler için 35. 35 hedefleyen bir gönderim reddedilir, uzatma 1 Kasım 2026
+  ile bitti. TV (`:app`) Play'e çıkmadığı için 35'te bırakıldı.
 - Zorunlu ama kod dışı işler: geliştirici hesabı (tek seferlik ücret), gizlilik
   politikası URL'si, veri güvenliği formu, içerik derecelendirmesi.
 

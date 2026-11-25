@@ -821,9 +821,12 @@ Bunlar geliştirici hesabı olmadan yapılamaz; kod bunları beklemez:
 - [ ] Play Console'da uygulama oluştur (`com.zemberek.player`), mağaza kaydı.
 - [ ] `zemberek_pro_lifetime` uygulama içi ürününü tanımla (tek seferlik,
       4,99 USD karşılığı TL fiyat), lisansa test kullanıcısı ekle.
-- [ ] Play Console'un istediği `targetSdk`'ı doğrula (31 Ağustos 2026 sonrası
-      kural); 36 isteniyorsa `targetSdk = 36` yükselt ve edge-to-edge'i cihazda
-      yeniden doğrula.
+- [x] `targetSdk` kuralını doğrula. 26.11.2026'da okundu
+      (`developer.android.com/google/play/requirements/target-sdk`): 31 Ağustos
+      2026'dan sonra yeni uygulamalar **API 36** hedeflemek zorunda, uzatma 1
+      Kasım 2026'da bitti. `:mobile` `targetSdk = 36` yapıldı (TV Play'e
+      çıkmadığı ve eşiği API 34 olduğu için `:app` 35'te). Cihazda doğrulandı:
+      kurulum, açılış, 3 kanallı liste, oynatıcı ve kapılar çalışıyor.
 - [ ] İmzalama: mevcut `keystore.properties` yükleme anahtarı; Play App
       Signing'e kaydet ve parmak izini sakla.
 - [ ] Dahili test kanalına AAB yükle; lisans test hesabıyla gerçek satın alma,

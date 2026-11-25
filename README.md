@@ -14,7 +14,8 @@ Aynı gövdeden iki uygulama çıkar, yan yana kurulur:
 | TV | `dev.anon.novatv` | Yayın | Kumanda (D-pad), Leanback |
 | Telefon/tablet | `com.zemberek.player` | Zemberek | Play AAB + GitHub APK, dokunma, ≥48 dp |
 
-TV `0.1.0`, mobil `0.2.0`; `minSdk 23`, `targetSdk 35`, `compileSdk 36`. TV dağıtımı
+TV `0.1.0`, mobil `0.2.0`; `minSdk 23`, `compileSdk 36`; `targetSdk` mobilde 36
+(Play kuralı), TV'de 35. TV dağıtımı
 sideload APK'dır. Telefon uygulaması iki kanaldan çıkar: Google Play (AAB) ve GitHub
 sürümü (`Zemberek-Mobil-<sürüm>-release.apk` + `SHA256SUMS.txt`). Uygulama içinden
 güncelleme yalnız GitHub kanalındadır.

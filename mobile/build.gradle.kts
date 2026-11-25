@@ -27,7 +27,10 @@ android {
     defaultConfig {
         applicationId = "com.zemberek.player"
         minSdk = 23
-        targetSdk = 35
+        // Play 31.08.2026'dan sonra yeni uygulamalarda Android 16 (API 36) istiyor;
+        // 35 ile yapılan gönderim reddedilir. TV (`:app`) Play'e çıkmadığı için 35'te
+        // kalıyor — orada eşik API 34.
+        targetSdk = 36
         versionCode = 3
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
