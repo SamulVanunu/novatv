@@ -202,10 +202,15 @@ interface Entitlements {
 
 ## 15. Play'e çıkmayacak izinler (kararlaştırıldı)
 
-`SYSTEM_ALERT_WINDOW` + `RECEIVE_BOOT_COMPLETED` (açılışta otomatik başlatma ve
-ekran üstü katman) telefon uygulamasından **çıkar**. Bu bir televizyon
-alışkanlığıdır; telefonda anlamsızdır ve Play'de gerekçe ister. Ayarlar
-ekranındaki satır yalnız mobilde gizlenir; TV uygulaması davranışını korur.
+Çıkarılanlar: `SYSTEM_ALERT_WINDOW` izni, `AutoStartReceiver` kaydı ve
+Ayarlar'daki "Açılışta başlat" satırı (yalnız mobilde gizlenir). Bunlar bir
+televizyon alışkanlığıdır; telefonda anlamsızdır ve Play'de gerekçe ister.
+
+`RECEIVE_BOOT_COMPLETED` **kalır** (önceki taslakta çıkarılıyordu, plan sırasında
+düzeltildi): bu izin telefonda yalnız otomatik başlatma için değil, `BootCompleted`
+ile yarım kalan kayıtların (`RecordingBootReceiver`) ve rehber hatırlatıcılarının
+(`ReminderBootReceiver`) yeniden kurulması için de gerekiyor. Silmek Pro kayıt
+özelliğinin yeniden başlatma sonrası kurtarmasını bozardı.
 
 `SCHEDULE_EXACT_ALARM` ve kayıt foreground servisi yalnız Pro kayıtlar için
 gerekir; bunlar Play'de gerekçelendirilebilir kullanım sayılıyor ve kayıt
@@ -217,3 +222,92 @@ gerekir; bunlar Play'de gerekçelendirilebilir kullanım sayılıyor ve kayıt
 `MobileNavHost` çağrı geri dönüşlerinde uygulanır; `:app` ve `:app-common`
 hiç dokunulmaz. Böylece TV uygulaması bu işten derleme düzeyinde bile
 etkilenmez.
+
+## 17. Sürdürülebilirlik ve gelir modeli
+
+### 17.1 Gerçekçi tablo: Play tek başına büyümeyi getirmez
+
+Mağaza dilinde "IPTV", "kanal paketi", "binlerce kanal" dili yok (§ anti-hedefler).
+Bu, incelemeden geçmenin bedeli olarak **organik keşfedilebilirliği zayıflatır**:
+"iptv player", "xtream", "m3u player" aramalarında rakipler çıkar, biz çıkmayız.
+Beklenen bu: ilk aylarda kurulumların çoğu GitHub deposu, Reddit/forum, YouTube
+anlatımı ve doğrudan bağlantılardan gelir; Play mağaza araması ikinci sıradadır.
+
+Sonuç: "bir anda patlama olmazsa" varsayılan durumdur ve plan bunu kaldıracak
+şekilde kurulur. Ürün **stok geliri biriktirmez** — tek seferlik satın almada her
+ay yeniden kurulum gerekir. Bu §17.3'deki gelir merdiveninin asıl nedenidir.
+
+### 17.2 Maliyet tarafı: neden "batmaz"
+
+Sunucu, içerik, lisans, analitik yok; tek tekrarlayan maliyet zaman ve Play'in
+tek seferlik hesap ücreti. Yani sorun para yakmak değil, **aylık bakım saatini**
+kontrol altında tutmak: Android sürüm çıktılarında (`targetSdk`), Billing
+kütüphanesinde ve Play politikalarında zorunlu uyum. Yıllık gerçek bütçe:
+ayda 2–6 saat.
+
+Gider tarafında bilinen sabitler: Play cirosu 1 M$/yıla kadar **%15** keser;
+`4,99 USD` raf fiyatından geliştiriciye kalan kaba hesapla **~4,2 USD** (KDV'yi
+Google tahsil eder, ödeme eşeli ve kur farkı ayrıca). Türkiye fiyat kademesi
+Play tarafından belirlenir; biz yalnız kademe seçeriz.
+
+### 17.3 Gelir merdiveni (sırayla, hepsi aynı kapıyı kullanır)
+
+| # | Model | Ne zaman | Not |
+|---|---|---|---|
+| 1 | Ücretsiz oynatıcı | şimdi | İzlemeyi tam yapar; tek kaynak + tek profil. Reklam yok. |
+| 2 | **Pro ömür boyu** (`zemberek_pro_lifetime`, non-consumable) | bu iş | Tek seferlik. Satılabilir olması için ücretsiz katmanın gerçekçi kalması gerekir. |
+| 3 | **Destek ürünleri** (consumable: "kahve", "sigara", "bilet") | 2. adım | En ucuz ek gelir; Play izin veriyor. Mimari: aynı `BillingBackend`, farklı ürün tipi. |
+| 4 | **Pro yıllık abonelik** (`zemberek_pro_year`) | hacim oturduğunda | Tek seferlik ucuz kalıyorsa asıl gelir buradan gelir; iki SKU yan yana durur ("öde-geç" + "abone ol"), mevcut olan kaybolmaz. |
+| 5 | Görünüm/tema paketi (consumable) | talep olursa | Kimlik kuralı bozulmaz: palet aynı, yalnız vurgu değişir. |
+| 6 | **Beyaz etiket / B2B lisans** | fırsat gelirse | Gerçek ve en yüksek gelir kapısı: kendi içeriğine sahip kurumlar (spor salonu, otel, yayıncı) için markalı oynatıcı. Kontrat + tek seferlik lisans; Play hesabına bağımlı değil. |
+| 7 | İkinci mağaza (Galaxy Store, Amazon Appstore, AppGallery) | Play sonrası | `Entitlements` arayüzü çeşni düzeyinde; mağazanın kendi ödeme API'si ayrı bir adaptördür. Hesap tek hesap riskini de azaltır. |
+
+Kural: **yeni SKU, yeni kapı demek değil.** `ProGate` yalnız `pro` okur; ürün
+çeşidi `BillingBackend` içinde kalır.
+
+### 17.4 Reklam: karar — hayır, ve neden "belki"nin şartları
+
+Gelir modeli olarak reklam **bu üründe çalışmaz**; gerekçeler ölçülebilir olanlar:
+
+1. **Dolgu düşük.** TR hedefli banner/interstitial eCPM'leri Batı'ya göre çok
+   düşük; oynatıcı kategorisinde oturum başına gösterilebilir reklam sayısı da
+   az (kullanıcı izliyor). Reklamla elde edilecek aylık rakam, aynı kullanıcıların
+   Pro'ya dönüştürme ihtimalinin altında kalır — **kendi satışını yamyar.**
+2. **Sözleşmeyi bozar.** Ürünün teklifi "reklam yok, hesabın yok, verilerin
+   cihazda". Reklam SDK'sı = çerez/cihaz kimliği = Play **veri güvenliği**
+   formunda "veri toplanıyor" + gizlilik politikası değişikliği + EEA kullanıcıları
+   için UMP/GDPR rıza akışı (TR tarafında KVKK aydınlatması). Bu, mağaza kaydını
+   ve ürünün vaadini zayıflatır.
+3. **Politika riski.** "İçerik sunmayan oynatıcı" konumu reklamla birleşince
+   Play incelemesinde daha çok soru çeker; tek geliştirici hesabı tek gelir
+   noktası olduğu için hesap riske atılmaz.
+4. **UX.** Reklam gösterecek tek makul yer "Daha" ekranı ve sekme geçişleri;
+   bunlar da ürünün en çok kullanılan yeri.
+
+Reklam ileride **gelir modeli** olarak değil, yalnız **en alt katmanı
+sübvanse eden, kullanıcının kendisinin başlattığı rewarded** biçiminde
+değerlendirilir; o durumda bile: Pro'da hiçbir reklam olmaz, rewarded Pro
+kilidini açmaz (açarsa Pro satmaz), ve SDK yalnız `github` dışında bir çeşnide
+değil, ayrı bir modülde ve kapıyla durur. Bugünkü plan reklam SDK'sı
+içermez ve içermez kalmalı.
+
+### 17.5 Ölçüm: analitik yok, bu bilinçli bir kısıt
+
+Gizlilik taahhüdü gereği analitik SDK yok → upsell görüntülenme/tıklama hunisi
+görünmez. Kararlar Play Console'un verdiği kadarla yürür: kurulum, kaldırma,
+gelir, mağaza sayfası dönüşümü. Fiyat/SKU kararları bu yüzden **takvimle**
+alınır, veriyle değil: 3. ay "Pro satıyor mu", 6. ay "fiyat kademesi değişmeli
+mi", 12. ay "abonelik veya ikinci mağaza" (bkz. plan Task 9 kontrol noktaları).
+
+### 17.6 "Patlama olmazsa" ne olur (somut eşikler)
+
+- **3. ay:** kurulum ayda < 200 ve Pro satışı 0–2 → suçlu genelde vitrindir
+  (ekran görüntüsü/ilk cümle), kod değil. Vitrin ve dış kanal işi tekrarlanır.
+- **6. ay:** ayda < 500 kurulum ve < 20 USD → fiyat ve ücretsiz sınır
+  yeniden konuşulur (tek seferlik ucuzlamaz; destek ürünleri eklenir).
+- **12. ay:** ayda < 500 kurulum ve < 50 USD → ürün **bakım moduna** alınır:
+  yeni özellik yok, yalnız Android/Play uyumluluk sürümleri; enerji beyaz
+  etiket veya ikinci mağazaya kayar. Ürün kapanmaz, GitHub kanalı açık kalır.
+
+Eşiklerin ortak yanı: gelir düşükse bile ürün zarar ettirmiyor; karar
+"devam/yatırımı kaydırma" kararıdır, "kapat" kararı değil.

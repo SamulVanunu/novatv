@@ -39,6 +39,9 @@ Play Billing 9.1.0, JUnit4, kotlinx-coroutines-test.
   kilidi hiçbir koşulda kilitlenmez.
 - **Gizli bilgi yok:** ürün kimliği dışında anahtar/token yok; kaynak adresi,
   kullanıcı adı ve şifre loglanmaz.
+- **Reklam ve analitik SDK yok** (tasarım §17.4): veri güvenliği formu
+  "toplanmıyor" kalır, ölçüm Play Console'dan yapılır. Yeni SKU reklamı
+  etkilemez; reklam konusu bu planda kod değiştirmez.
 - **Türkçe metin**, mevcut ekranların cümle düzeni ve noktalamasıyla aynı.
 - **Dokunma hedefleri ≥ 48 dp** (satırlar 56 dp).
 - Komutlar: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew … --max-workers=2`;
@@ -167,7 +170,9 @@ git add -A && git commit -m "refactor(mobil): Zemberek markasi ve com.zemberek.p
 - Produces: `sealed interface PurchaseState { Loading; Free; data class Offer(val price: String?); Purchasing; Pro; data class Error(val message: String) }`
 - Produces: `object ProLimits { const val FREE_SOURCES = 1; const val FREE_PROFILES = 1; fun canAddSource(pro, sourceCount): Boolean; fun canAddProfile(pro, profileCount): Boolean; fun canUseMultiwall(pro): Boolean; fun canRecord(pro): Boolean }`
 - Produces: `class OpenEntitlements : Entitlements` (`pro = true`, `state = Pro`).
-- Produces: `const val PRO_PRODUCT_ID = "zemberek_pro"`.
+- Produces: `const val PRO_PRODUCT_ID = "zemberek_pro_lifetime"` — ad bilerek
+  `lifetime`: destek ürünleri (`zemberek_support_*`, consumable) ve yıllık
+  abonelik (`zemberek_pro_year`) aynı listede yan yana duracak (tasarım §17.3).
 
 - [ ] **Step 1: Modül iskeleti**
 
@@ -264,12 +269,16 @@ git add -A && git commit -m "feat(entitlement): Pro sinirlari ve entitlement ara
 7. `refresh()` fırlatırsa → `Error("Satın alma durumu okunamadı")`, `pro`
    korunur (çevrimdışıyken Pro kaybolmaz).
 
+`BillingBackend` ürün kimliğini **parametre** olarak alır. Destek ürünleri
+(consumable) veya yıllık abonelik eklendiğinde değişen yalnız backend'in ürün
+listesi ve `ProductType`'ı olur; `ProLimits` ve ekranlar aynı kalır (tasarım §17.3).
+
 - [ ] **Step 1: Sahte backend + kırmızı testler**
 
 ```kotlin
 private class FakeBackend(
     var owned: Boolean = false,
-    var offer: ProductOffer? = ProductOffer("zemberek_pro", "tok", "₺149,99"),
+    var offer: ProductOffer? = ProductOffer("zemberek_pro_lifetime", "tok", "₺149,99"),
     var ack: Boolean = true,
 ) : BillingBackend {
     var acknowledgeCount = 0
@@ -623,11 +632,12 @@ ile sar. TV çağrıları parametreyi geçmez (varsayılan true).
 `viewModel::setAutoStart` (overlay izni açma bloğu ve `Settings` importu
 mobil dosyadan kalkar).
 
-- [ ] **Step 4: Tasarım §15'i düzelt**
+- [ ] **Step 4: Tasarım §15'i doğrula**
 
-§15'te `RECEIVE_BOOT_COMPLETED`'ın **kaldığını**, gerekçesinin kayıt ve
-hatırlatıcı kurtarma olduğunu yaz; `AutoStartReceiver` + `SYSTEM_ALERT_WINDOW`
-çıkarıldığını koru.
+`RECEIVE_BOOT_COMPLETED`'ın **kaldığı**, gerekçesinin kayıt ve hatırlatıcı
+kurtarma olduğu tasarım dosyasına önceden işlendi; kod bu kararla uyuşuyor mu
+kontrol et (izin silinmedi, `AutoStartReceiver` + `SYSTEM_ALERT_WINDOW` çıktı).
+Uyuşmuyorsa kodu düzelt, tasarımı değil.
 
 - [ ] **Step 5: Derle ve izinleri doğrula**
 
@@ -703,6 +713,13 @@ veri mağazaya gitmez. İngilizce kısa/tam açıklama da aynı dosyada.
 Veri güvenliği: uygulama kaynak adresi/kullanıcı adı/şifreyi cihazda tutar,
 sunucuya göndermez; satın alma verisi Google Play tarafından işlenir;
 tanılama/analitik yok.
+
+Aynı dosyaya **keşfedilebilirlik planı** da yazılır (tasarım §17.1):
+mağaza dilinde yasak kelimeler olmadan aranabilir olmak için başlık/açıklama
+"m3u oynatıcı", "xtream player", "playlist player", "stream player" gibi
+terimleri taşır; ilk ayların kurulumu Play aramasından değil GitHub deposu,
+kısa video anlatımı ve forum gönderilerinden beklenir. Fiyat çapası: tek
+seferlik 4,99 USD; indirim/kampanya yok (fiyat istikrarı güven verir).
 
 `docs/store/2026-11-25-privacy-policy.md`: yayımlanabilir gizlilik politikası
 metni (cihazda saklanan veriler, şifreleme, üçüncü taraf yok, iletişim
@@ -786,8 +803,8 @@ Bunlar geliştirici hesabı olmadan yapılamaz; kod bunları beklemez:
 
 - [ ] Geliştirici hesabı + kimlik doğrulama.
 - [ ] Play Console'da uygulama oluştur (`com.zemberek.player`), mağaza kaydı.
-- [ ] `zemberek_pro` uygulama içi ürünü tanımla (tek seferlik, 4,99 USD
-      karşılığı TL fiyat), lisansa test kullanıcısı ekle.
+- [ ] `zemberek_pro_lifetime` uygulama içi ürününü tanımla (tek seferlik,
+      4,99 USD karşılığı TL fiyat), lisansa test kullanıcısı ekle.
 - [ ] Play Console'un istediği `targetSdk`'ı doğrula (31 Ağustos 2026 sonrası
       kural); 36 isteniyorsa `targetSdk = 36` yükselt ve edge-to-edge'i cihazda
       yeniden doğrula.
@@ -798,6 +815,35 @@ Bunlar geliştirici hesabı olmadan yapılamaz; kod bunları beklemez:
 - [ ] Veri güvenliği formu, içerik derecelendirmesi, gizlilik politikası URL'si.
 - [ ] Üretim yayını; GitHub sürümünü aynı commit'ten yayımla ve uçtan uca
       güncelleme denetimini doğrula.
+
+---
+
+### Task 10: Sürdürülebilirlik ve gelir adımları (kod dışı, sıralı)
+
+Bu iş "Play'e çıktı" ile bitmiyor; tek seferlik satın alma her ay yeni kurulum
+ister (tasarım §17). Aşağıdakiler bu planın **dışında** ama kayıt altında;
+her biri ayrı bir karar noktası:
+
+- [ ] **3. ay:** Play Console'dan kurulum/kaldırma/gelir ve mağaza sayfası
+      dönüşümünü oku. Eşik: ayda < 200 kurulum ve 0–2 satış → önce vitrin
+      (ilk ekran görüntüsü + ilk cümle) ve dış kanal işi; kod değişmez.
+- [ ] **6. ay:** ayda < 500 kurulum ve < 20 USD → fiyat kademesi ve ücretsiz
+      sınırı yeniden konuş; **destek ürünleri** (`zemberek_support_*`,
+      consumable) ekle. Kodda yalnız `BillingBackend`'e ürün tipi parametresi
+      ve ürün kimlikleri eklenir; `ProGate` değişmez.
+- [ ] **12. ay:** ayda < 500 kurulum ve < 50 USD → ürünü **bakım moduna** al
+      (yalnız uyumluluk sürümleri), enerjiyi beyaz etiket/B2B veya ikinci
+      mağazaya kaydır. GitHub kanalı açık kalır.
+- [ ] Abonelik (`zemberek_pro_year`) yalnız "ömür boyu satın alma hacmi
+      oturdu ve yıllık gelir gerekiyor" kararı verilirse: aynı ekranda iki
+      seçenek, eski SKU kaybolmaz, abonelik `Entitlements.state`'e ikinci
+      ürün olarak girer.
+- [ ] İkinci mağaza (Galaxy Store / Amazon / AppGallery) yalnız ödeme
+      adaptörü yazılarak eklenir (`EntitlementsFactory` zaten çeşni başına);
+      Play dışı kanal aynı zamanda tek hesap riskine karşı sigorta.
+- [ ] Reklam **yok**. Yeniden açılırsa yalnız kullanıcının başlattığı rewarded,
+      Pro'yu açmayan, ayrı modüllü ve veri güvenliği formunu güncelleyen bir
+      iş olarak; bu planın kapsamına girmez (tasarım §17.4).
 
 ---
 
