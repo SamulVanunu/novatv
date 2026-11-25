@@ -229,7 +229,7 @@ private fun TvPlaylistForm(
                                         value = state.userAgent,
                                         onValueChange = onUserAgent,
                                         label = "User-Agent (isteğe bağlı)",
-                                        placeholder = "Varsayılan: ExoPlayer",
+                                        placeholder = "Varsayılan: Zemberek",
                                         testTag = "field-user-agent",
                                     )
                                     FormField(
