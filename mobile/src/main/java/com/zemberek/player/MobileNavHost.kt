@@ -59,6 +59,7 @@ import dev.anon.novatv.app.common.PlayerRouteContent
 import dev.anon.novatv.app.common.Routes
 import dev.anon.novatv.app.common.hasDocumentPicker
 import dev.anon.novatv.app.common.rememberParentalGuard
+import dev.anon.novatv.core.entitlement.Entitlements
 import dev.anon.novatv.core.model.Channel
 import dev.anon.novatv.core.model.ItemType
 import dev.anon.novatv.core.model.Playlist
@@ -155,9 +156,13 @@ private val Tabs = listOf(
  * fabrikaları, aynı ekranlar. Fark yalnız kabukta — kök ekranlar
  * `NovaScaffold`'un verdiği boşluğa yerleşir; alt ekranlarda gezinme çubuğu
  * çizilmez ve içerik tam ekran kalır.
+ *
+ * [entitlements] kanalın satın alma kararıdır (Play: gerçek satın alma;
+ * GitHub: her şey açık). Kapılar bu composable'ın çağrı geri dönüşlerinde
+ * uygulanır; ekranların kendisi ücret sınırını bilmez.
  */
 @Composable
-fun MobileNavHost(graph: NovaGraph) {
+fun MobileNavHost(graph: NovaGraph, entitlements: Entitlements) {
     val navController = rememberNavController()
     val appearance by graph.preferences.appearance.collectAsStateWithLifecycle(
         initialValue = Appearance(),
@@ -165,6 +170,16 @@ fun MobileNavHost(graph: NovaGraph) {
     val window = mobileWindow(LocalConfiguration.current.screenWidthDp)
     val parentalGuard = rememberParentalGuard(graph.profiles)
     val channelResolver = remember(graph) { GraphChannelResolver(graph) }
+
+    // Satın alma durumu açılışta ve ekrana her dönüşte yeniden okunur:
+    // kullanıcı Play ödeme ekranından döndüğünde Pro kendiliğinden açılır,
+    // uygulama yeniden başlatılmak zorunda kalınmaz.
+    val entitlementRefreshScope = rememberCoroutineScope()
+    LaunchedEffect(entitlements) { entitlements.refresh() }
+    LifecycleResumeEffect(entitlements) {
+        entitlementRefreshScope.launch { entitlements.refresh() }
+        onPauseOrDispose { }
+    }
 
     // Açılış hedefi depodan bir kez çözülür; `NavHost` kurulmadan önce hazır
     // olmalı. Okuma düşerse `resolveStartInputs` "kaynak yok"a indirger, yani
