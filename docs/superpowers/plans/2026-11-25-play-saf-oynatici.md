@@ -496,6 +496,11 @@ metin "Satın alma şu anda kullanılamıyor".
 - Çoklu ekran: `LiveScreen.onOpenMultiwall` ve `MobileMoreScreen.onMultiwall`
   → `if (ProLimits.canUseMultiwall(pro)) navigate(...) else upsell`.
 - Kayıt: `EpgScreen.onToggleRecording` → `if (ProLimits.canRecord(pro)) viewModel.toggleRecording(...) else upsell`.
+  Aynı geri çağrı iptali de yürüttüğü için ücretsiz kullanıcı **mevcut bir
+  planı iptal edemez**; ücretsiz kullanıcı zaten plan oluşturamadığından bu
+  yalnız "Pro iken planla, sonra iade al" durumunda görülür. Kabul edilen
+  davranış; istenirse `EpgViewModel`'e varsayılanı `null` bir `recordingGate`
+  eklenip iptal serbest bırakılır (TV çağrısı parametreyi geçmez).
 - `composable(ProRoutes.ROUTE)`: `ProUpsellScreen(state, onBuy = { entitlements.purchase(activity); }, onRestore = entitlements::restore, onBack = { navController.popBackStack() })`.
   `activity` = `LocalContext.current.findActivity()` (küçük yardımcı; `ContextWrapper` zincirini yürür).
 - Pro iken upsell rotası açılırsa (geri yığında kalmışsa) `LaunchedEffect(pro)`
@@ -532,7 +537,18 @@ testi yalnız `ProRoutes.ROUTE`'un `tabForRoute`'da `null` döndürdüğünü do
 
 `tabForRoute` şu an `private`; `internal` yap (aynı modülde test erişimi).
 
-- [ ] **Step 1: Testleri yaz, kırmızıyı gör**
+- [ ] **Step 1: Modüle Compose'u aç, testleri yaz, kırmızıyı gör**
+
+`core/entitlement/build.gradle.kts`: `alias(libs.plugins.kotlin.compose)`
+ekle; `implementation(platform(libs.androidx.compose.bom))`,
+`implementation(libs.androidx.compose.ui)`,
+`implementation(libs.androidx.compose.foundation)`,
+`implementation(libs.androidx.tv.material)`,
+`implementation(project(":ui"))`,
+`debugImplementation(libs.androidx.compose.ui.test.manifest)`.
+Bu bölümde Compose derlemesi olduğu için lint'in `ExperimentalTvMaterial3Api`
+uyarısı `@OptIn` ile karşılanır (diğer ekranlarla aynı desen).
+Ardından `ProGateWiringTest` ve `tabForRoute` testi yazılır; kırmızı görünür.
 - [ ] **Step 2: Ekranı ve satırı yaz**
 - [ ] **Step 3: Kapıları bağla**
 - [ ] **Step 4: Yeşili gör**
