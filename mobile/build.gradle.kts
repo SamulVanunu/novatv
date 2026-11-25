@@ -21,15 +21,15 @@ val keystoreProperties = Properties().apply {
 val hasReleaseSigning = keystoreProperties.getProperty("storeFile").isNullOrBlank().not()
 
 android {
-    namespace = "dev.anon.novatv.mobile"
+    namespace = "com.zemberek.player"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.anon.novatv.mobile"
+        applicationId = "com.zemberek.player"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

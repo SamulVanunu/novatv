@@ -1,4 +1,4 @@
-package dev.anon.novatv.mobile
+package com.zemberek.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

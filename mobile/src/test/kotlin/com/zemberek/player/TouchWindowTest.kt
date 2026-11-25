@@ -1,4 +1,4 @@
-package dev.anon.novatv.mobile
+package com.zemberek.player
 
 import dev.anon.novatv.ui.layout.NovaWindow
 import org.junit.Assert.assertEquals

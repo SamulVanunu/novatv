@@ -12,10 +12,12 @@ Aynı gövdeden iki uygulama çıkar, yan yana kurulur:
 | Uygulama | Paket | Ad | Arayüz |
 |---|---|---|---|
 | TV | `dev.anon.novatv` | Yayın | Kumanda (D-pad), Leanback |
-| Telefon/tablet | `dev.anon.novatv.mobile` | NovaTV Mobil | Dokunma, ≥48 dp hedefler |
+| Telefon/tablet | `com.zemberek.player` | Zemberek | Play AAB + GitHub APK, dokunma, ≥48 dp |
 
-TV `0.1.0`, mobil `0.1.1`; `minSdk 23`, `targetSdk 35`, `compileSdk 36`. Dağıtım sideload
-APK iledir; mağaza yayını yoktur.
+TV `0.1.0`, mobil `0.2.0`; `minSdk 23`, `targetSdk 35`, `compileSdk 36`. TV dağıtımı
+sideload APK'dır. Telefon uygulaması iki kanaldan çıkar: Google Play (AAB) ve GitHub
+sürümü (`Zemberek-Mobil-<sürüm>-release.apk` + `SHA256SUMS.txt`). Uygulama içinden
+güncelleme yalnız GitHub kanalındadır.
 
 ## Özellikler
 
@@ -26,8 +28,9 @@ APK iledir; mağaza yayını yoktur.
 - Kayıt (Media3 + WorkManager), çoklu ekran (TV 4, telefon 2 kutu).
 - Görünüm: tema, yazı boyutu, saat biçimi, AFR, açılışta başlatma.
 - Yedek al / geri yükle — yalnız görünüm ve profil adları; kaynaklar taşınmaz.
-- Mobil: uygulama içinden güncelleme — GitHub sürümlerini denetler, APK'yı
-  SHA-256 ile doğrular ve sistem kurulum ekranına verir (sessiz kurulum yok).
+- Mobil (GitHub kanalı): uygulama içinden güncelleme — GitHub sürümlerini
+  denetler, APK'yı SHA-256 ile doğrular ve sistem kurulum ekranına verir (sessiz
+  kurulum yok). Play kanalında bu bölüm yoktur.
 
 ## Derleme
 

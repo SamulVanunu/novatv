@@ -31,6 +31,6 @@ class UpdateChecker(
     }
 
     private companion object {
-        const val USER_AGENT = "NovaTV"
+        const val USER_AGENT = "Zemberek"
     }
 }

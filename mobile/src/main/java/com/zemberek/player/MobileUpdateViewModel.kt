@@ -1,4 +1,4 @@
-package dev.anon.novatv.mobile
+package com.zemberek.player
 
 import android.app.Application
 import android.content.Intent

@@ -1,4 +1,4 @@
-package dev.anon.novatv.mobile
+package com.zemberek.player
 
 import dev.anon.novatv.app.common.Routes
 import dev.anon.novatv.core.model.Playlist

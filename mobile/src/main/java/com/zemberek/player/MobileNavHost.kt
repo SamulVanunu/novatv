@@ -1,4 +1,4 @@
-package dev.anon.novatv.mobile
+package com.zemberek.player
 
 import android.app.Application
 import android.net.Uri
@@ -397,7 +397,7 @@ private fun MobileGraph(
                 onSettings = { navController.navigate(SettingsRoutes.SETTINGS) },
                 onBackup = {
                     if (hasDocumentPicker(context)) {
-                        backupLauncher.launch("novatv-backup.json")
+                        backupLauncher.launch("zemberek-backup.json")
                     } else {
                         scope.launch {
                             message = runCatching { graph.backup.backup(null) }
@@ -866,7 +866,7 @@ private fun MobileGraph(
                 onSleepMinutes = viewModel::setSleepMinutes,
                 onBackup = {
                     if (hasDocumentPicker(context)) {
-                        backupLauncher.launch("novatv-backup.json")
+                        backupLauncher.launch("zemberek-backup.json")
                     } else {
                         viewModel.setBusy(true)
                         scope.launch { viewModel.backupFinished(graph.backup.backup(null)) }
