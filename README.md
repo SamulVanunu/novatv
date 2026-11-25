@@ -37,17 +37,38 @@ güncelleme yalnız GitHub kanalındadır.
 ```bash
 # Java 21 gerekir
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew \
-  :app:assembleRelease :mobile:assembleRelease
+  :app:assembleRelease :mobile:assembleGithubRelease :mobile:bundlePlayRelease
 ```
 
 Çıktılar:
 
-- `app/build/outputs/apk/release/app-release.apk`
-- `mobile/build/outputs/apk/release/mobile-release.apk`
+- `app/build/outputs/apk/release/app-release.apk` — TV, yan yükleme
+- `mobile/build/outputs/apk/github/release/mobile-github-release.apk` — telefon, GitHub kanalı
+- `mobile/build/outputs/bundle/playRelease/mobile-play-release.aab` — telefon, Play
+
+Telefon uygulaması `store` boyutunda iki çeşni üretir: `github` (uygulama içi
+güncelleme + `REQUEST_INSTALL_PACKAGES`) ve `play` (Play Billing, kendi APK'sını
+kurmez). Aynı paket adı ve aynı imza: iki kanal aynı uygulamadır, biri diğerinin
+yerine geçer.
 
 Release imzası `keystore.properties` varsa uygulanır (bkz.
 `keystore.properties.example`, anahtar üretimi `tools/make-keystore.sh`).
 Dosya yoksa APK imzasız derlenir.
+
+## Yayınlama
+
+GitHub kanalı (telefonda uygulama içi güncelleme bu sürümleri okur):
+
+```bash
+mkdir -p ~/Downloads/zemberek
+cp mobile/build/outputs/apk/github/release/mobile-github-release.apk \
+   ~/Downloads/zemberek/Zemberek-Mobil-0.2.0-release.apk
+cd ~/Downloads/zemberek && sha256sum Zemberek-Mobil-0.2.0-release.apk > SHA256SUMS.txt
+```
+
+GitHub sürümüne ikisi birlikte konur; `SHA256SUMS.txt` uygulama içindeki indirme
+doğrulmasının okuduğu dosyadır. Play kanalı için AAB Console'a yüklenir; mağaza
+metinleri ve gizlilik politikası `docs/store/` altındadır.
 
 ## Test
 
