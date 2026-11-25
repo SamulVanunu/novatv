@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import dev.anon.novatv.ui.component.NovaBackground
+import dev.anon.novatv.ui.component.NovaBadge
 import dev.anon.novatv.ui.component.NovaLabel
 import dev.anon.novatv.ui.component.NovaTapSurface
 import dev.anon.novatv.ui.theme.NovaColors
@@ -43,6 +44,13 @@ import dev.anon.novatv.ui.theme.NovaType
 fun MobileMoreScreen(
     onSearch: () -> Unit,
     onMultiwall: () -> Unit,
+    /**
+     * Pro satırı: Play kanalında görünür (kullanıcı satın alabilir), GitHub
+     * kanalında ve Pro açıkken çizilmez — satır satıldığı şeyi satmıyorsa
+     * gürültüdür.
+     */
+    showPro: Boolean = false,
+    onPro: () -> Unit = {},
     onSources: () -> Unit,
     onSettings: () -> Unit,
     onBackup: () -> Unit,
@@ -123,6 +131,18 @@ fun MobileMoreScreen(
                 }
             }
 
+            if (showPro) {
+                Section("Pro") {
+                    MoreRow(
+                        label = "Zemberek Pro",
+                        subtitle = "Sınırsız kaynak · ek profiller · çoklu ekran · kayıtlar",
+                        onClick = onPro,
+                        testTag = "more-pro",
+                        action = "Keşfet",
+                    )
+                }
+            }
+
             MobileUpdateSection(
                 state = updateState,
                 versionName = versionName,
@@ -154,6 +174,8 @@ private fun MoreRow(
     subtitle: String,
     onClick: () -> Unit,
     testTag: String,
+    /** Sağdaki eylem sözcüğü; `null` ince ok glifi çizer. */
+    action: String? = null,
 ) {
     NovaTapSurface(
         onClick = onClick,
@@ -194,12 +216,19 @@ private fun MoreRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = "›",
-                fontSize = 20.sp,
-                color = if (state.focused) state.contentColor else NovaColors.TextDim,
-                maxLines = 1,
-            )
+            if (action != null) {
+                NovaBadge(
+                    text = action,
+                    color = if (state.focused) state.contentColor else NovaColors.Accent,
+                )
+            } else {
+                Text(
+                    text = "›",
+                    fontSize = 20.sp,
+                    color = if (state.focused) state.contentColor else NovaColors.TextDim,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

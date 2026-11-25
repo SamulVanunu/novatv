@@ -58,10 +58,20 @@ fun ProfilesScreen(
     onDelete: (Profile) -> Unit,
     onBack: () -> Unit,
     window: NovaWindow = NovaWindow.Expanded,
+    /**
+     * "Yeni profil" düğmesi formu açmadan önce sorulur. Varsayılan `true`:
+     * çağıran sınır getirmezse düğme her zaman formu açar (TV yolu). Telefon
+     * kabuğu ücretsiz sınırı bildiği için `false` verip [onAddBlocked]a yönlendirir.
+     */
+    canAdd: Boolean = true,
+    onAddBlocked: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var editing by remember { mutableStateOf<Profile?>(null) }
     var adding by remember { mutableStateOf(false) }
+    val requestAdd: () -> Unit = {
+        if (canAdd) adding = true else onAddBlocked()
+    }
 
     // PIN ve profil formu iki yolda da ortak: seçim burada tutulur, diyalog
     // aşağıda bir kez çizilir. Kompakt yol yalnız düzeni ve form kabuğunu
@@ -70,7 +80,7 @@ fun ProfilesScreen(
         NovaWindow.Compact, NovaWindow.Medium -> CompactProfiles(
             state = state,
             onSelect = onSelect,
-            onAdd = { adding = true },
+            onAdd = requestAdd,
             onEdit = { editing = it },
             onDelete = onDelete,
             onBack = onBack,
@@ -80,7 +90,7 @@ fun ProfilesScreen(
         NovaWindow.Expanded -> TvProfiles(
             state = state,
             onSelect = onSelect,
-            onAdd = { adding = true },
+            onAdd = requestAdd,
             onEdit = { editing = it },
             onDelete = onDelete,
             onBack = onBack,
