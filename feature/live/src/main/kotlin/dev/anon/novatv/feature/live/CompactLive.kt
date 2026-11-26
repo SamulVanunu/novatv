@@ -310,11 +310,11 @@ private fun CompactHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                state.groups.firstOrNull {
-                    it.key == (state.selectedGroup ?: LiveUiState.ALL_GROUPS_KEY)
-                }?.let { group ->
+                // Sayı gösterilen listeyi saysın; favori süzgecinde grup sayısı
+                // yazılırsa başlık yalan söylemiş olur.
+                state.visibleChannelCount?.let {
                     Text(
-                        text = "${group.count} kanal",
+                        text = "$it kanal",
                         style = NovaType.Number.copy(color = NovaColors.TextDim),
                     )
                 }

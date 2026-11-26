@@ -43,6 +43,23 @@ data class LiveUiState(
     val selectedGroupLabel: String
         get() = groups.firstOrNull { it.key == (selectedGroup ?: ALL_GROUPS_KEY) }?.label ?: "Tümü"
 
+    /**
+     * Başlıktaki "N kanal" sayısı: gösterilen listeye karşılık gelmeli.
+     * Favori süzgeci açıkken grup sayısı yazılırsa başlık yalan söyler
+     * ("Favoriler" altında kaynağın tüm kanalları). Favori + grup birlikte
+     * süzüldüğünde elimizde tam sayı yok; sayıyı göstermeyiz.
+     */
+    val visibleChannelCount: Int?
+        get() {
+            val groupKey = selectedGroup ?: ALL_GROUPS_KEY
+            val group = groups.firstOrNull { it.key == groupKey }
+            return when {
+                !favoritesOnly -> group?.count
+                groupKey == ALL_GROUPS_KEY -> favoriteIds.size
+                else -> null
+            }
+        }
+
     companion object {
         const val ALL_GROUPS_KEY = ""
     }

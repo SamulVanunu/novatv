@@ -416,9 +416,9 @@ private fun LiveHeader(
     onOpenGuide: () -> Unit,
     onOpenMenu: () -> Unit,
 ) {
-    val groupCount = state.groups.firstOrNull {
-        it.key == (state.selectedGroup ?: LiveUiState.ALL_GROUPS_KEY)
-    }?.count
+    // Sayı gösterilen listeyi saysın: `visibleChannelCount` favori süzgecini de
+    // hesaba katar (eskiden "Favoriler" başlığı altında kaynağın tümü yazardı).
+    val groupCount = state.visibleChannelCount
     Column(modifier = Modifier.fillMaxWidth()) {
         NovaLabel(if (state.favoritesOnly) "Favoriler" else "Canlı TV")
         Row(
