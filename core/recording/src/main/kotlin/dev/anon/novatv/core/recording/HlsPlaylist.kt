@@ -82,6 +82,16 @@ fun resolveUrl(baseUrl: String, reference: String): String = runCatching {
     URI(baseUrl).resolve(reference.trim()).toString()
 }.getOrElse { reference.trim() }
 
-/** HLS adresi mi? Sorgu dizesi yok sayılır. */
-fun isHlsUrl(url: String): Boolean =
-    url.substringBefore('?').substringBefore('#').lowercase().endsWith(".m3u8")
+/**
+ * HLS adresi mi? Yol uzantısı sorguya göre önce gelir; vekil adresler gerçek
+ * listeyi sorguda taşır ("?url=.../index.m3u8") ve HLS olarak kaydedilmelidir.
+ */
+fun isHlsUrl(url: String): Boolean {
+    val clean = url.substringBefore('#')
+    val path = clean.substringBefore('?').lowercase()
+    return when {
+        path.endsWith(".m3u8") -> true
+        path.endsWith(".ts") || path.endsWith(".mpegts") -> false
+        else -> clean.substringAfter('?', missingDelimiterValue = "").lowercase().contains(".m3u8")
+    }
+}

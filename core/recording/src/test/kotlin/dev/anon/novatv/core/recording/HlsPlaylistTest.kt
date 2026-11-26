@@ -84,6 +84,16 @@ class HlsPlaylistTest {
     }
 
     @Test
+    fun hlsInsideQueryCounts() {
+        // Vekil adres: gerçek liste sorguda, yol uzantısız. Kayıt bunu HLS
+        // saymazsa liste dosyasını .ts diye yazıyordu.
+        assertTrue(
+            isHlsUrl("https://vekil.example//?url=https://sunucu.example/sh/Kanal/index.m3u8"),
+        )
+        assertFalse(isHlsUrl("https://a.example/live/ch.ts?imza=m3u8-metni"))
+    }
+
+    @Test
     fun resolveUrlHandlesRelativeAndAbsoluteReferences() {
         assertEquals(
             "https://a.example/x/y/seg.ts",

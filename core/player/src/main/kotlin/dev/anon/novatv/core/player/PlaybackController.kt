@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
-/** Kaynak türü — uzantıdan çıkarılır. */
+/** Kaynak türü — adresteki manifest ipucundan (.m3u8/.mpd) çıkarılır. */
 enum class SourceKind { HLS, DASH, PROGRESSIVE }
 
 /**
@@ -56,10 +56,18 @@ fun <T> mediaSourceFor(
 }
 
 fun sourceKindFor(url: String): SourceKind {
-    val path = url.substringBefore('?').substringBefore('#').lowercase(Locale.ROOT)
+    val clean = url.substringBefore('#')
+    val path = clean.substringBefore('?').lowercase(Locale.ROOT)
+    // Vekil adresler gerçek akışı sorguda taşır ("?url=.../index.m3u8"); yol
+    // uzantısız kalınca HLS ilerleyen (progressive) kaynak sayılıp hata veriyordu.
+    // Yol kararı önce gelir, böylece ".ts?imza=..." gibi adresler etkilenmez.
+    val query = clean.substringAfter('?', missingDelimiterValue = "").lowercase(Locale.ROOT)
     return when {
         path.endsWith(".m3u8") -> SourceKind.HLS
         path.endsWith(".mpd") -> SourceKind.DASH
+        path.endsWith(".ts") || path.endsWith(".mpegts") -> SourceKind.PROGRESSIVE
+        query.contains(".m3u8") -> SourceKind.HLS
+        query.contains(".mpd") -> SourceKind.DASH
         else -> SourceKind.PROGRESSIVE
     }
 }

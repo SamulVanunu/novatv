@@ -48,6 +48,27 @@ class PlaybackControllerTest {
     }
 
     @Test
+    fun manifestInsideQueryIsStillHls() {
+        // Vekil (proxy) adresler gerçek akışı sorguda taşır: "?url=.../index.m3u8".
+        // Yol uzantısız kaldığında akış ilerleyen kaynak sayılıp bozuk sayılıyordu.
+        assertEquals(
+            SourceKind.HLS,
+            sourceKindFor(
+                "https://vekil.example//?url=https://sunucu.example/sh/Kanal/index.m3u8",
+            ),
+        )
+        assertEquals(
+            SourceKind.DASH,
+            sourceKindFor("https://vekil.example/proxy?src=https://sunucu.example/a/manifest.mpd"),
+        )
+        // Yol kararı her zaman sorgudan önce gelir: .ts akışı sorguya bakmaz.
+        assertEquals(
+            SourceKind.PROGRESSIVE,
+            sourceKindFor("http://example.com/live/user/pass/999.ts?imza=.m3u8"),
+        )
+    }
+
+    @Test
     fun http404MapsToRetryableFailure() {
         val error = PlaybackException(
             "HTTP 404",
