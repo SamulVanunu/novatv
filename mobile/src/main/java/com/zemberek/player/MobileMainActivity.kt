@@ -9,8 +9,10 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -41,6 +43,14 @@ class MobileMainActivity : ComponentActivity() {
                 dark = appearance.dark,
                 typeScale = appearance.typeScale,
             ) {
+                // Açık temada sistem çubuğu ikonları beyaz kalıyordu; krem
+                // zeminde saat/pil okunmuyordu (cihazda görüldü). İkon rengi
+                // temayla birlikte değişir; gezinme çubuğu da aynı kuralı izler.
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = !appearance.dark
+                    controller.isAppearanceLightNavigationBars = !appearance.dark
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
