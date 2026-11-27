@@ -4,6 +4,7 @@
 // Kullanım: node tools/mock-server/server.mjs  (varsayılan port 8089)
 
 import { createServer } from "node:http";
+import { spawn } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +27,20 @@ function rewriteHosts(body, req) {
 const USER = "demo";
 const PASS = "demo";
 const MAC = "00:1A:79:00:00:01";
+
+// Bazı paneller yalnız tanıdık bir istemciyi kabul eder. Bu hesap o davranışı
+// taklit eder: VLC kullanıcı-kuyruğu gelmezse kimliği reddeder. Kullanım:
+// kullanıcı `ua`, şifre `ua`, User-Agent içinde "VLC" olmalı.
+const UA_USER = "ua";
+const UA_PASS = "ua";
+const UA_ALLOWED = "VLC";
+
+/** Bu istek UA kilitli hesap için geçerli mi? */
+function uaLocked(req, username, password) {
+  if (username !== UA_USER || password !== UA_PASS) return false;
+  const ua = req.headers["user-agent"] ?? "";
+  return ua.includes(UA_ALLOWED);
+}
 
 const PNG_1X1 = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZJ8sAAAAASUVORK5CYII=",
@@ -147,8 +162,10 @@ function buildXmltv(origin) {
       const [title, description] = variants[index % variants.length];
       const startAt = index * slot;
       const endAt = startAt + slot;
-      // Ana haber kuşağında yaş sınırı etiketi: ebeveyn kilidi testleri için.
-      const rated = title === "Prime Time";
+      // Yaş sınırı etiketi: ebeveyn kilidi testleri için. Hangi programların
+      // etiketli olduğu RATED_TITLES ile seçilir; böylece o an yayında olan
+      // program kilitli yapılıp kilit anında denenebilir.
+      const rated = RATED_TITLES.includes(title);
       parts.push(`  <programme start="${xmltvTime(startAt)}" stop="${xmltvTime(endAt)}" channel="${xmlEscape(channelId)}">`);
       parts.push(`    <title lang="tr">${xmlEscape(title)}</title>`);
       parts.push(`    <desc lang="tr">${xmlEscape(description)}</desc>`);
@@ -179,6 +196,74 @@ async function serveFile(res, path) {
   }
 }
 
+/**
+ * Kayan canlı HLS listesi: segment dosyaları döner (seg000..seg009), pencere
+ * 6 segment. Sarmada `EXT-X-DISCONTINUITY` eklenir; istemci zaman damgası
+ * sıçramasını hata saymaz.
+ */
+const LIVE_HLS_SEGMENTS = 10;
+const LIVE_HLS_WINDOW = 6;
+const LIVE_HLS_SECONDS = 6;
+
+function livePlaylist() {
+  const epoch = Date.UTC(2026, 0, 1);
+  const tick = Math.floor((Date.now() - epoch) / (LIVE_HLS_SECONDS * 1000));
+  const first = tick - LIVE_HLS_WINDOW + 1;
+  const lines = [
+    "#EXTM3U",
+    "#EXT-X-VERSION:6",
+    `#EXT-X-TARGETDURATION:${LIVE_HLS_SECONDS}`,
+    `#EXT-X-MEDIA-SEQUENCE:${Math.max(0, first)}`,
+    "#EXT-X-INDEPENDENT-SEGMENTS",
+  ];
+  for (let i = first; i <= tick; i++) {
+    const index = ((i % LIVE_HLS_SEGMENTS) + LIVE_HLS_SEGMENTS) % LIVE_HLS_SEGMENTS;
+    if (((i % LIVE_HLS_SEGMENTS) + LIVE_HLS_SEGMENTS) % LIVE_HLS_SEGMENTS === 0) {
+      lines.push("#EXT-X-DISCONTINUITY");
+    }
+    lines.push(`#EXTINF:${LIVE_HLS_SECONDS}.000000,`);
+    lines.push(`/hls/seg${String(index).padStart(3, "0")}.ts`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * ffmpeg ile kesintisiz canlı MPEG-TS üretip yanıta aktarır. `-re` akışı
+ * gerçek zamanda tutar; istemci kopunca ffmpeg süreci öldürülür.
+ */
+function streamLiveTs(res) {
+  res.writeHead(200, {
+    "content-type": "video/mp2t",
+    "cache-control": "no-store",
+    "access-control-allow-origin": "*",
+  });
+  const ffmpeg = spawn(
+    "ffmpeg",
+    [
+      "-hide_banner", "-loglevel", "error", "-re",
+      "-f", "lavfi", "-i", "testsrc=size=640x360:rate=25",
+      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+      "-t", String(Math.ceil(MAX_LIVE_MS / 1000)),
+      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+      "-pix_fmt", "yuv420p", "-g", "50", "-sc_threshold", "0",
+      "-c:a", "aac", "-b:a", "96k", "-f", "mpegts", "pipe:1",
+    ],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  );
+  ffmpeg.stdout.pipe(res);
+  const stop = () => ffmpeg.kill("SIGKILL");
+  res.on("close", stop);
+  res.on("error", stop);
+  ffmpeg.on("error", () => res.destroy());
+}
+
+const RATED_TITLES = (process.env.RATED_TITLES ?? "Prime Time,Ana Haber").split(",").map((t) => t.trim());
+
+const MAX_LIVE_MS = Number(process.env.MAX_LIVE_MS ?? 30 * 60 * 1000);
+const LIVE_CHUNK = 64 * 1024;
+const LIVE_PACE_MS = Number(process.env.LIVE_PACE_MS ?? 25);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", BASE);
   const path = url.pathname;
@@ -207,7 +292,7 @@ const server = createServer(async (req, res) => {
     const password = url.searchParams.get("password");
     const action = url.searchParams.get("action");
 
-    if (username !== USER || password !== PASS) {
+    if (!(username === USER && password === PASS) && !uaLocked(req, username, password)) {
       json(res, {
         user_info: { auth: 0, status: "Invalid", message: "Kullanıcı adı veya şifre hatalı" },
       });
@@ -277,7 +362,8 @@ const server = createServer(async (req, res) => {
 
   if (path === "/get.php") {
     const type = url.searchParams.get("type") ?? "m3u_plus";
-    if (url.searchParams.get("username") !== USER || url.searchParams.get("password") !== PASS) {
+    const okDemo = url.searchParams.get("username") === USER && url.searchParams.get("password") === PASS;
+    if (!okDemo && !uaLocked(req, url.searchParams.get("username"), url.searchParams.get("password"))) {
       text(res, "kimlik reddedildi", "text/plain", 401);
       return;
     }
@@ -292,28 +378,37 @@ const server = createServer(async (req, res) => {
   }
 
   // --- Yayın yönlendirmeleri ---
-  if (/^\/live\/demo\/demo\/[^/]+\.m3u8$/.test(path)) {
-    res.writeHead(302, { location: "/hls/index.m3u8" });
-    res.end();
+  // Hesap adı yolun içinde gömülü olduğu için kimlik burada denetlenmez;
+  // kullanıcı/şifre yerine kalıp kabul edilir (farklı test hesapları çalışsın).
+  if (/^\/live\/[^/]+\/[^/]+\/[^/]+\.m3u8$/.test(path)) {
+    // Kayan canlı HLS: pencere her 6 sn'de bir ilerler, sarmada
+    // EXT-X-DISCONTINUITY ile zaman damgası sıfırlanır. Böylece oynatıcı
+    // saatlerce "canlı" akış görür; kayıt ve uzun oynatma denenebilir.
+    res.writeHead(200, {
+      "content-type": "application/vnd.apple.mpegurl",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+    });
+    res.end(livePlaylist());
     return;
   }
-  if (/^\/live\/demo\/demo\/[^/]+\.ts$/.test(path)) {
+  // Canlı TS: ffmpeg ile gerçek zamanlı üretilir; zaman damgaları sıçramaz,
+  // uzun oynatma / PiP / kayıt denemeleri gerçek akış gibi davranır.
+  if (/^\/live\/[^/]+\/[^/]+\/[^/]+\.ts$/.test(path)) {
+    return streamLiveTs(res);
+  }
+  if (/^\/movie\/[^/]+\/[^/]+\/[^/]+$/.test(path)) {
     res.writeHead(302, { location: "/fixtures/test.ts" });
     res.end();
     return;
   }
-  if (/^\/movie\/demo\/demo\/[^/]+$/.test(path)) {
+  if (/^\/series\/[^/]+\/[^/]+\/[^/]+$/.test(path)) {
     res.writeHead(302, { location: "/fixtures/test.ts" });
     res.end();
     return;
   }
-  if (/^\/series\/demo\/demo\/[^/]+$/.test(path)) {
-    res.writeHead(302, { location: "/fixtures/test.ts" });
-    res.end();
-    return;
-  }
-  // Arşiv (catch-up): /timeshift/demo/demo/<dakika>/<yyyy-MM-dd:HH-mm>/<id>.ts
-  if (/^\/timeshift\/demo\/demo\/[^/]+\/[^/]+\/[^/]+$/.test(path)) {
+  // Arşiv (catch-up): /timeshift/<kullanıcı>/<şifre>/<dakika>/<yyyy-MM-dd:HH-mm>/<id>.ts
+  if (/^\/timeshift\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/[^/]+$/.test(path)) {
     res.writeHead(302, { location: "/fixtures/test.ts" });
     res.end();
     return;
