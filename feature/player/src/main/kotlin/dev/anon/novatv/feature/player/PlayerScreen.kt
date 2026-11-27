@@ -321,7 +321,8 @@ internal fun PlaybackError(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = if (retryable) {
-                    "Sunucuya ulaşılamadı. Ağ bağlantısını ve kaynak adresini kontrol edin, sonra yeniden deneyin."
+                    "Akış açılamadı ya da yayındayken kesildi. Ağ bağlantısını ve kaynak " +
+                        "adresini kontrol edin, sonra yeniden deneyin."
                 } else {
                     "Bu yayın oynatılamıyor. Kaynağı yenileyip yeniden deneyin."
                 },

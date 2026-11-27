@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -142,6 +143,45 @@ class PlaybackControllerTest {
 
         assertTrue(item.localConfiguration!!.subtitleConfigurations.isEmpty())
     }
+
+    @Test
+    fun stuckLivePlaylistExplainsTheCut() {
+        // Cihazda görüldü: kanal 24 sn oynadı, sonra kaynak parça göndermeyi
+        // bıraktı. Media3 bunu ERROR_CODE_IO_UNSPECIFIED + HlsPlaylistTracker
+        // .PlaylistStuckException olarak veriyor; ekranda ham "Source error"
+        // yazıyordu. Kurucusu android.net.Uri istediği için gerçek sınıf birim
+        // testte kurulamaz; ada göre eşleşilir (aynı adta stub burada).
+        val error = PlaybackException(
+            "Source error",
+            PlaylistStuckException(),
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        )
+
+        val failed = PlaybackErrorPolicy.map(error)
+
+        assertTrue(failed.retryable)
+        assertEquals(
+            "Canlı yayın akışı kesildi; kaynak yeni parça göndermiyor.",
+            failed.reason,
+        )
+    }
+
+    @Test
+    fun plainIoErrorSaysStreamCouldNotBeRead() {
+        val error = PlaybackException(
+            "Source error",
+            IOException("bağlantı koptu"),
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        )
+
+        val failed = PlaybackErrorPolicy.map(error)
+
+        assertTrue(failed.retryable)
+        assertEquals("Yayın akışı alınamadı (bağlantı hatası).", failed.reason)
+    }
+
+    /** Media3'ün sınıf adının birim testteki karşılığı. */
+    private class PlaylistStuckException : IOException()
 
     @Test
     fun malformedManifestIsNotRetryable() {

@@ -143,10 +143,35 @@ internal object PlaybackErrorPolicy {
 
             PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ->
                 return "Şifresiz (http) bağlantıya bu sürümde izin verilmiyor."
+
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED ->
+                return if (hasStuckCause(cause)) {
+                    "Canlı yayın akışı kesildi; kaynak yeni parça göndermiyor."
+                } else {
+                    "Yayın akışı alınamadı (bağlantı hatası)."
+                }
         }
         return cause?.message?.takeIf { it.isNotBlank() }
             ?: error.message?.takeIf { it.isNotBlank() }
             ?: "Oynatma hatası"
+    }
+
+    /**
+     * Canlı yayında segment gelmeyi bırakınca Media3 HLS izleyicisi
+     * `HlsPlaylistTracker.PlaylistStuckException` atar; DASH'ta benzer durum
+     * `BehindLiveWindowException`. Her ikisi de "yayın bir süre oynayıp kesildi"
+     * demek, "sunucuya ulaşılamadı" değil. Sınıflar doğrudan referans
+     * alınamıyor (ilkinin kurucusu `android.net.Uri` istiyor, modül bağımlılığı
+     * implementation), o yüzden neden zincirindeki ada bakılır.
+     */
+    private fun hasStuckCause(cause: Throwable?): Boolean {
+        var current = cause
+        while (current != null) {
+            val name = current.javaClass.simpleName
+            if (name == "PlaylistStuckException" || name == "BehindLiveWindowException") return true
+            current = current.cause
+        }
+        return false
     }
 
     private fun isRetryable(error: PlaybackException): Boolean = when (error.errorCode) {
