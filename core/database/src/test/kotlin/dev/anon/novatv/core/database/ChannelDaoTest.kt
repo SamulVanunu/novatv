@@ -120,6 +120,37 @@ class ChannelDaoTest {
         assertEquals(trt1Id, data.first().id)
     }
 
+    @Test
+    fun adultChannelsAreHiddenWhenTheProfileBlocksThem() = runTest {
+        seedPlaylist()
+        db.channelDao().replaceForPlaylist(
+            playlistId = 1,
+            token = 1,
+            items = listOf(
+                channel(1, "TRT 1", "Ulusal"),
+                channel(2, "Kanal Yetişkin", "Ulusal", isAdult = true),
+                channel(3, "Yetişkin Plus", "Yetişkin +18", isAdult = true),
+            ),
+        )
+
+        val blocked = db.channelDao()
+            .paging(listOf(1), null, "", false, 1, hideAdult = true)
+            .load(PagingSource.LoadParams.Refresh(key = 0, loadSize = 50, placeholdersEnabled = false))
+        assertEquals(listOf("TRT 1"), (blocked as PagingSource.LoadResult.Page).data.map { it.name })
+
+        // Grup sayıları da gizlenen kanalları içermez; +18 grubu artık listede değil.
+        val blockedGroups = db.channelDao().observeGroupCounts(listOf(1), 1, hideAdult = true).first()
+        assertEquals(listOf("Ulusal"), blockedGroups.map { it.name })
+        assertEquals(1, blockedGroups.single().count)
+
+        // Sınırı olmayan profil hepsini görür.
+        val open = db.channelDao()
+            .paging(listOf(1), null, "", false, 1, hideAdult = false)
+            .load(PagingSource.LoadParams.Refresh(key = 0, loadSize = 50, placeholdersEnabled = false))
+        assertEquals(3, (open as PagingSource.LoadResult.Page).data.size)
+        assertEquals(2, db.channelDao().observeAdultCount(listOf(1), 1).first())
+    }
+
     private suspend fun seedPlaylist() {
         db.playlistDao().upsert(
             PlaylistEntity(
@@ -139,8 +170,9 @@ class ChannelDaoTest {
         )
     }
 
-    private fun channel(id: Long, name: String, group: String) = ChannelEntity(
+    private fun channel(id: Long, name: String, group: String, isAdult: Boolean = false) = ChannelEntity(
         id = id,
+        isAdult = isAdult,
         playlistId = 1,
         remoteId = "remote-$name",
         number = null,

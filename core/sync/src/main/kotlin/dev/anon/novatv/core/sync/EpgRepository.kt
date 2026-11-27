@@ -62,6 +62,9 @@ class EpgRepository(
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : EpgNowNext {
 
+    /** +18 süzgeci rehberde de geçerli; profil yoksa (TV) süzgeç kapalı. */
+    private val adults: AdultFilter? = preferences?.let { AdultFilter(db, it) }
+
     /** Son rehber senkronu [maxAgeMs]'den eskiyse yeniler. */
     suspend fun syncIfStale(playlistId: Long, maxAgeMs: Long = STALE_AFTER_MS): EpgSyncResult {
         val last = preferences?.epgLastSync(playlistId)?.first()
@@ -258,12 +261,13 @@ class EpgRepository(
         combine(
             db.playlistDao().observeActive(),
             preferences?.activeProfileId ?: flowOf(1L),
-        ) { active, profileId -> active.map { it.id } to profileId }
-            .flatMapLatest { (playlistIds, profileId) ->
+            adults?.hideAdult ?: flowOf(false),
+        ) { active, profileId, hideAdult -> Triple(active.map { it.id }, profileId, hideAdult) }
+            .flatMapLatest { (playlistIds, profileId, hideAdult) ->
                 if (playlistIds.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    db.channelDao().observeForGuide(playlistIds, group, profileId)
+                    db.channelDao().observeForGuide(playlistIds, group, profileId, hideAdult)
                         .flatMapLatest { channels ->
                             val ids = channels.map { it.id }
                             if (ids.isEmpty()) {

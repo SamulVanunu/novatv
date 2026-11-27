@@ -49,6 +49,27 @@ class M3uParserTest {
     }
 
     @Test
+    fun adultChannelsAreMarkedByGroupOrName() {
+        // M3U'da `is_adult` alanı yok; grup adı ve kanal adı tek ipucudur.
+        val input = """
+            #EXTM3U
+            #EXTINF:-1 group-title="Yetişkin +18",Kanal A
+            http://a/1.ts
+            #EXTINF:-1 group-title="Genel",XXX Gece
+            http://a/2.ts
+            #EXTINF:-1 group-title="Ulusal",TRT 1
+            http://a/3.ts
+            #EXTINF:-1 group-title="Haber 18:00",Haber Bülteni
+            http://a/4.ts
+        """.trimIndent().byteInputStream()
+
+        val out = mutableListOf<Channel>()
+        M3uParser().parse(1, input, out::add)
+
+        assertEquals(listOf(true, true, false, false), out.map { it.isAdult })
+    }
+
+    @Test
     fun tvgUrlHeaderIsCaptured() {
         val out = mutableListOf<Channel>()
         val meta = M3uParser().parse(1, resource("m3u/with_tvg_header.m3u"), out::add)

@@ -31,6 +31,7 @@ abstract class ChannelDao {
               WHERE hg.profileId = :profileId
                 AND hg.playlistId = channel.playlistId
                 AND hg.groupName = channel.groupName)
+          AND (:hideAdult = 0 OR channel.isAdult = 0)
         ORDER BY number IS NULL, number, name
         """,
     )
@@ -40,6 +41,7 @@ abstract class ChannelDao {
         q: String,
         favoritesOnly: Boolean,
         profileId: Long,
+        hideAdult: Boolean = false,
     ): PagingSource<Int, ChannelEntity>
 
     /** Son izlenenler rayı: gizli kanal/grup filtreleri normal listeyle aynı. */
@@ -58,6 +60,7 @@ abstract class ChannelDao {
               WHERE hg.profileId = :profileId
                 AND hg.playlistId = channel.playlistId
                 AND hg.groupName = channel.groupName)
+          AND (:hideAdult = 0 OR channel.isAdult = 0)
         ORDER BY wh.updatedAt DESC
         """,
     )
@@ -66,6 +69,7 @@ abstract class ChannelDao {
         q: String,
         favoritesOnly: Boolean,
         profileId: Long,
+        hideAdult: Boolean = false,
     ): PagingSource<Int, ChannelEntity>
 
     @Query(
@@ -81,9 +85,14 @@ abstract class ChannelDao {
               WHERE hg.profileId = :profileId
                 AND hg.playlistId = channel.playlistId
                 AND hg.groupName = channel.groupName)
+          AND (:hideAdult = 0 OR channel.isAdult = 0)
         """,
     )
-    abstract fun observeRecentCount(playlistIds: List<Long>, profileId: Long): Flow<Int>
+    abstract fun observeRecentCount(
+        playlistIds: List<Long>,
+        profileId: Long,
+        hideAdult: Boolean = false,
+    ): Flow<Int>
 
     @Query(
         """
@@ -95,11 +104,35 @@ abstract class ChannelDao {
               WHERE hg.profileId = :profileId
                 AND hg.playlistId = channel.playlistId
                 AND hg.groupName = channel.groupName)
+          AND (:hideAdult = 0 OR channel.isAdult = 0)
         GROUP BY groupName
         ORDER BY groupName
         """,
     )
-    abstract fun observeGroupCounts(playlistIds: List<Long>, profileId: Long): Flow<List<GroupCount>>
+    abstract fun observeGroupCounts(
+        playlistIds: List<Long>,
+        profileId: Long,
+        hideAdult: Boolean = false,
+    ): Flow<List<GroupCount>>
+
+    /**
+     * +18 kanal sayısı; liste süzgeci uygulamaya bağlı olduğundan ayrı sorulur
+     * ("kaç kanal gizlendi" notu için).
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM channel
+        WHERE playlistId IN (:playlistIds)
+          AND isAdult = 1
+          AND id NOT IN (SELECT channelId FROM hidden_channel WHERE profileId = :profileId)
+          AND NOT EXISTS (
+              SELECT 1 FROM hidden_group hg
+              WHERE hg.profileId = :profileId
+                AND hg.playlistId = channel.playlistId
+                AND hg.groupName = channel.groupName)
+        """,
+    )
+    abstract fun observeAdultCount(playlistIds: List<Long>, profileId: Long): Flow<Int>
 
     @Query("SELECT * FROM channel WHERE id = :id")
     abstract suspend fun byId(id: Long): ChannelEntity?
@@ -119,6 +152,7 @@ abstract class ChannelDao {
               WHERE hg.profileId = :profileId
                 AND hg.playlistId = channel.playlistId
                 AND hg.groupName = channel.groupName)
+          AND (:hideAdult = 0 OR channel.isAdult = 0)
         ORDER BY number IS NULL, number, name
         """,
     )
@@ -126,6 +160,7 @@ abstract class ChannelDao {
         playlistIds: List<Long>,
         group: String?,
         profileId: Long,
+        hideAdult: Boolean = false,
     ): Flow<List<ChannelEntity>>
 
     @Query(
@@ -134,6 +169,7 @@ abstract class ChannelDao {
         WHERE playlistId IN (:playlistIds)
           AND nameNormalized LIKE '%' || :q || '%'
           AND id NOT IN (SELECT channelId FROM hidden_channel WHERE profileId = :profileId)
+          AND (:hideAdult = 0 OR channel.isAdult = 0)
         ORDER BY number IS NULL, number, name
         LIMIT :limit
         """,
@@ -143,6 +179,7 @@ abstract class ChannelDao {
         q: String,
         profileId: Long,
         limit: Int,
+        hideAdult: Boolean = false,
     ): Flow<List<ChannelEntity>>
 
     @Query("SELECT COUNT(*) FROM channel WHERE playlistId = :playlistId")

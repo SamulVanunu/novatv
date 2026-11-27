@@ -318,6 +318,14 @@ private fun CompactHeader(
                         style = NovaType.Number.copy(color = NovaColors.TextDim),
                     )
                 }
+                // Profil +18'i gizliyorsa kaybolan grupların nedeni yazılır.
+                state.adultNote?.let { note ->
+                    Text(
+                        text = note,
+                        style = NovaType.Small.copy(color = NovaColors.TextDim),
+                        modifier = Modifier.testTag("adult-note"),
+                    )
+                }
             }
             CompactGlyphButton(
                 glyph = if (state.grid) "☰" else "▦",

@@ -421,6 +421,14 @@ private fun LiveHeader(
     val groupCount = state.visibleChannelCount
     Column(modifier = Modifier.fillMaxWidth()) {
         NovaLabel(if (state.favoritesOnly) "Favoriler" else "Canlı TV")
+        // Profil +18'i gizliyorsa kaybolan kanalların nedeni belirtilir.
+        state.adultNote?.let { note ->
+            Text(
+                text = note,
+                style = NovaType.Small.copy(color = NovaColors.TextDim),
+                modifier = Modifier.testTag("adult-note"),
+            )
+        }
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp),

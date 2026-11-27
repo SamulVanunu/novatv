@@ -39,7 +39,13 @@ data class LiveUiState(
     val error: String? = null,
     /** Akışlar ilk kez yayınlandı mı? İlk karede "kaynak yok" yanıp sönmesin. */
     val ready: Boolean = false,
+    /** Profil +18'i gizliyorsa listeden düşen kanal sayısı; 0 = not çizilmez. */
+    val hiddenAdultCount: Int = 0,
 ) {
+
+    /** Başlığın altındaki +18 notu; sayı gösterilmeyecekse null. */
+    val adultNote: String?
+        get() = hiddenAdultCount.takeIf { it > 0 }?.let { "+18 içerik gizli · $it kanal" }
     val selectedGroupLabel: String
         get() = groups.firstOrNull { it.key == (selectedGroup ?: ALL_GROUPS_KEY) }?.label ?: "Tümü"
 
@@ -80,6 +86,21 @@ class LiveViewModel(
     private val focused = MutableStateFlow<Channel?>(null)
     private val error = MutableStateFlow<String?>(null)
 
+    init {
+        // Seçili grup listeden düşerse (profil sınırı +18 grubunu gizledi,
+        // kaynak grubu kaldırdı ya da grup elle gizlendi) seçim "Tümü"ye döner.
+        // Aksi hâlde kullanıcı hiçbir çipin seçili olmadığı boş bir liste görür.
+        viewModelScope.launch {
+            repository.groups().collect { groups ->
+                val current = selectedGroup.value ?: return@collect
+                if (groups.isNotEmpty() && groups.none { it.key == current }) {
+                    selectedGroup.value = null
+                    focused.value = null
+                }
+            }
+        }
+    }
+
     val channels: Flow<PagingData<Channel>> =
         combine(selectedGroup, query.debounce { if (it.isBlank()) 0L else QUERY_DEBOUNCE_MS }, favoritesOnly) {
                 group, rawQuery, favorites ->
@@ -103,7 +124,8 @@ class LiveViewModel(
         combine(selectedGroup, query, favoritesOnly, focused, error, ::Controls),
         preferenceStore.liveGrid.catch { emit(false) },
         repository.favoriteChannelIds(),
-    ) { groups, controls, grid, favoriteIds ->
+        repository.hiddenAdultCount().catch { emit(0) },
+    ) { groups, controls, grid, favoriteIds, hiddenAdults ->
         LiveUiState(
             groups = groups,
             selectedGroup = controls.group,
@@ -114,6 +136,7 @@ class LiveViewModel(
             focusedChannel = controls.focusedChannel,
             error = controls.message,
             ready = true,
+            hiddenAdultCount = hiddenAdults,
         )
     }.stateIn(
         scope = viewModelScope,

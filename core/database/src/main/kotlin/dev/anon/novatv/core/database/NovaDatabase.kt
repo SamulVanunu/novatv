@@ -40,7 +40,7 @@ import dev.anon.novatv.core.database.entity.WatchHistoryEntity
         HiddenGroupEntity::class,
         WatchHistoryEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class NovaDatabase : RoomDatabase() {
@@ -54,7 +54,7 @@ abstract class NovaDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): NovaDatabase =
             Room.databaseBuilder(context.applicationContext, NovaDatabase::class.java, "novatv.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

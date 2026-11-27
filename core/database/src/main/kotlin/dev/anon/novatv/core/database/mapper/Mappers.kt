@@ -65,6 +65,7 @@ fun ChannelEntity.toModel(): Channel = Channel(
     hasArchive = hasArchive,
     archiveDays = archiveDays,
     format = runCatching { StreamFormat.valueOf(streamFormat) }.getOrDefault(StreamFormat.AUTO),
+    isAdult = isAdult,
     streamUserAgent = streamUserAgent,
     streamReferer = streamReferer,
 )
@@ -82,6 +83,7 @@ fun Channel.toEntity(syncToken: Long): ChannelEntity = ChannelEntity(
     hasArchive = hasArchive,
     archiveDays = archiveDays,
     streamFormat = format.name,
+    isAdult = isAdult,
     syncToken = syncToken,
     streamUserAgent = streamUserAgent,
     streamReferer = streamReferer,

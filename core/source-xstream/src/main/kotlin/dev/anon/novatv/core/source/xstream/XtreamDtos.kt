@@ -154,6 +154,9 @@ data class LiveStreamDto(
     @SerialName("tv_archive_duration")
     @Serializable(with = FlexibleIntSerializer::class)
     val tvArchiveDuration: Int? = 0,
+    @SerialName("is_adult")
+    @Serializable(with = FlexibleNullableStringSerializer::class)
+    val isAdult: String? = null,
     @Serializable(with = FlexibleIntSerializer::class)
     val num: Int? = null,
 )

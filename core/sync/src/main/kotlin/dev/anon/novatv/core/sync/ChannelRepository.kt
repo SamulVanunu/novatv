@@ -43,6 +43,12 @@ interface ChannelRepository {
     /** Çoklu ekran ve seçiciler için düz liste; 0 = tümü. */
     suspend fun allChannels(limit: Int = 0): List<Channel>
 
+    /** Aktif profil +18 kanalları listede gizliyor mu? (liste altındaki not için) */
+    fun hidesAdult(): Flow<Boolean> = flowOf(false)
+
+    /** Profil +18'i gizlediğinde listenin altında belirtilecek kanal sayısı. */
+    fun hiddenAdultCount(): Flow<Int> = flowOf(0)
+
     /**
      * Oynatıcıda kanal ilerletme sırası: gizli kanal/gruplar hariç, listedeki
      * sırayla (numara, sonra ad). Varsayılan, tüm kanallar.
@@ -63,18 +69,22 @@ class RoomChannelRepository(
 
     private val clock = AtomicLong(System.currentTimeMillis())
 
+    /** +18 süzgeci profil değiştiğinde listeler kendini yeniler. */
+    private val adults = AdultFilter(db, preferenceStore)
+
     override fun groups(): Flow<List<GroupItem>> =
         combine(
             db.playlistDao().observeActive(),
             preferenceStore.activeProfileId,
-        ) { playlists, profileId -> playlists.map { it.id } to profileId }
-            .flatMapLatest { (playlistIds, profileId) ->
+            adults.hideAdult,
+        ) { playlists, profileId, hideAdult -> Triple(playlists.map { it.id }, profileId, hideAdult) }
+            .flatMapLatest { (playlistIds, profileId, hideAdult) ->
                 if (playlistIds.isEmpty()) {
                     flowOf(emptyList())
                 } else {
                     combine(
-                        db.channelDao().observeGroupCounts(playlistIds, profileId),
-                        db.channelDao().observeRecentCount(playlistIds, profileId),
+                        db.channelDao().observeGroupCounts(playlistIds, profileId, hideAdult),
+                        db.channelDao().observeRecentCount(playlistIds, profileId, hideAdult),
                     ) { counts, recentCount ->
                         buildList {
                             add(GroupItem(key = ALL_GROUPS_KEY, label = "Tümü", count = counts.sumOf { it.count }))
@@ -91,8 +101,9 @@ class RoomChannelRepository(
         combine(
             db.playlistDao().observeActive(),
             preferenceStore.activeProfileId,
-        ) { playlists, profileId -> playlists.map { it.id } to profileId }
-            .flatMapLatest { (playlistIds, profileId) ->
+            adults.hideAdult,
+        ) { playlists, profileId, hideAdult -> Triple(playlists.map { it.id }, profileId, hideAdult) }
+            .flatMapLatest { (playlistIds, profileId, hideAdult) ->
                 if (playlistIds.isEmpty()) {
                     flowOf(PagingData.empty())
                 } else {
@@ -111,6 +122,7 @@ class RoomChannelRepository(
                                 q = query,
                                 favoritesOnly = filter.favoritesOnly,
                                 profileId = profileId,
+                                hideAdult = hideAdult,
                             )
                         } else {
                             db.channelDao().paging(
@@ -119,6 +131,7 @@ class RoomChannelRepository(
                                 q = query,
                                 favoritesOnly = filter.favoritesOnly,
                                 profileId = profileId,
+                                hideAdult = hideAdult,
                             )
                         }
                     }.flow.map { page -> page.map { it.toModel() } }
@@ -131,12 +144,30 @@ class RoomChannelRepository(
                 .map { ids -> ids.toSet() }
         }
 
+    override fun hidesAdult(): Flow<Boolean> = adults.hideAdult
+
+    override fun hiddenAdultCount(): Flow<Int> =
+        combine(
+            db.playlistDao().observeActive(),
+            preferenceStore.activeProfileId,
+            adults.hideAdult,
+        ) { playlists, profileId, hideAdult -> Triple(playlists.map { it.id }, profileId, hideAdult) }
+            .flatMapLatest { (playlistIds, profileId, hideAdult) ->
+                if (playlistIds.isEmpty() || !hideAdult) {
+                    flowOf(0)
+                } else {
+                    db.channelDao().observeAdultCount(playlistIds, profileId)
+                }
+            }
+
     override suspend fun byId(id: Long): Channel? = db.channelDao().byId(id)?.toModel()
 
     override suspend fun allChannels(limit: Int): List<Channel> {
         val playlistIds = db.playlistDao().observeActive().first().map { it.id }
+        val hideAdult = adults.now()
         val channels = playlistIds.flatMap { id ->
             db.channelDao().byPlaylist(id).map { it.toModel() }
+                .filterNot { hideAdult && it.isAdult }
         }
         return if (limit > 0) channels.take(limit) else channels
     }
@@ -145,7 +176,7 @@ class RoomChannelRepository(
         val playlistIds = db.playlistDao().observeActive().first().map { it.id }
         val profileId = preferenceStore.activeProfileId.first()
         return db.channelDao()
-            .observeForGuide(playlistIds, null, profileId)
+            .observeForGuide(playlistIds, null, profileId, adults.now())
             .first()
             .map { it.toModel() }
     }
@@ -185,7 +216,10 @@ class RoomChannelRepository(
         val id = db.userDataDao()
             .observeLastWatched(profileId, ItemType.CHANNEL.name)
             .first() ?: return null
-        return byId(id)
+        val channel = byId(id) ?: return null
+        // Sınır sonradan düşürülmüşse son izlenen +18 kanal otomatik açılmasın.
+        if (channel.isAdult && adults.now()) return null
+        return channel
     }
 
     override suspend fun recordWatch(channel: Channel, positionMs: Long, durationMs: Long) {

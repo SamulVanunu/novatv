@@ -1,5 +1,6 @@
 package dev.anon.novatv.core.source.m3u
 
+import dev.anon.novatv.core.model.AdultMarker
 import dev.anon.novatv.core.model.Channel
 import dev.anon.novatv.core.model.StreamFormat
 import java.io.InputStream
@@ -166,6 +167,12 @@ class M3uParser {
             }
         }
 
+        private val group: String
+            get() = groupOverride
+                ?: attrs["group-title"]
+                ?: attrs["group"]
+                ?: DEFAULT_GROUP
+
         fun toChannel(
             playlistId: Long,
             url: String,
@@ -176,10 +183,8 @@ class M3uParser {
             remoteId = url,
             number = attrs["tvg-chno"]?.toIntOrNull() ?: attrs["channel-number"]?.toIntOrNull(),
             name = name,
-            groupName = groupOverride
-                ?: attrs["group-title"]
-                ?: attrs["group"]
-                ?: DEFAULT_GROUP,
+            groupName = group,
+            isAdult = AdultMarker.isAdult(name, group),
             logoUrl = attrs["tvg-logo"] ?: attrs["logo"],
             tvgId = attrs["tvg-id"] ?: attrs["tvg-name"],
             hasArchive = hasArchive,

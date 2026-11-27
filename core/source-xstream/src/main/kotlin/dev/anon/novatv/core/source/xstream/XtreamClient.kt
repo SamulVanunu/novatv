@@ -1,5 +1,6 @@
 package dev.anon.novatv.core.source.xstream
 
+import dev.anon.novatv.core.model.AdultMarker
 import dev.anon.novatv.core.model.Channel
 import dev.anon.novatv.core.model.EpisodeInfo
 import dev.anon.novatv.core.model.Movie
@@ -61,16 +62,21 @@ class XtreamClient(
         for (dto in streams) {
             if (dto.streamId.isBlank() || dto.name.isBlank()) continue
             val archiveDays = dto.tvArchiveDuration ?: 0
+            val groupName = groupByCategory[dto.categoryId]?.takeIf { it.isNotBlank() } ?: DEFAULT_GROUP
             channels += Channel(
                 playlistId = 0,
                 remoteId = dto.streamId,
                 number = dto.num,
                 name = dto.name,
-                groupName = groupByCategory[dto.categoryId]?.takeIf { it.isNotBlank() } ?: DEFAULT_GROUP,
+                groupName = groupName,
                 logoUrl = dto.streamIcon,
                 tvgId = dto.epgChannelId,
                 hasArchive = (dto.tvArchive ?: 0) > 0,
                 archiveDays = archiveDays,
+                // Panel alanı yoksa grup adı ipucu verir (bkz. AdultMarker).
+                // Panel alanı kesinse o; değilse grup/kanal adı ipucu verir.
+                isAdult = AdultMarker.isAdultFlag(dto.isAdult) ||
+                    AdultMarker.isAdult(dto.name, groupName),
             )
             if (channels.size % PROGRESS_STEP == 0) onProgress(channels.size)
         }

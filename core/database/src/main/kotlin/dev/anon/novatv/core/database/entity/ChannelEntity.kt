@@ -34,6 +34,8 @@ data class ChannelEntity(
     val hasArchive: Boolean,
     val archiveDays: Int,
     val streamFormat: String,
+    /** +18 içeriği; profilin sınırı 18'in altındaysa sorgudan düşer. */
+    val isAdult: Boolean = false,
     val syncToken: Long,
     val streamUserAgent: String? = null,
     val streamReferer: String? = null,

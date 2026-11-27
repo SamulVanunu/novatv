@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -74,7 +75,7 @@ class XtreamClientTest {
 
         val channels = client.live { progress += it }
 
-        assertEquals(2, channels.size)
+        assertEquals(5, channels.size)
         assertEquals("TRT 1", channels[0].name)
         assertEquals("Ulusal", channels[0].groupName)
         assertEquals("10", channels[0].remoteId)
@@ -86,7 +87,28 @@ class XtreamClientTest {
         assertEquals("Spor", channels[1].groupName)
         assertEquals("11", channels[1].remoteId)
         assertEquals(2, channels[1].number)
-        assertEquals(listOf(2), progress)
+        assertEquals(listOf(5), progress)
+    }
+
+    @Test
+    fun adultStreamsAreFlaggedFromPanelFieldAndGroupName() = runBlocking {
+        enqueue("live_categories.json")
+        enqueue("live.json")
+
+        val channels = client.live()
+
+        // Panelin `is_adult` alanı: kategori adı masum olsa da +18 sayılır.
+        val flagged = channels.single { it.name == "Kanal Yetişkin" }
+        assertTrue(flagged.isAdult)
+        assertEquals("Ulusal", flagged.groupName)
+        // Alan yoksa grup adı ipucu verir.
+        val byGroup = channels.single { it.name == "Gece Kuşağı" }
+        assertTrue(byGroup.isAdult)
+        // Alan ya da grup yoksa kanal adı ipucu verir.
+        assertTrue(channels.single { it.name == "XXX Gece" }.isAdult)
+        // Normal kanallar etkilenmez.
+        assertFalse(channels.single { it.name == "TRT 1" }.isAdult)
+        assertFalse(channels.single { it.name == "beIN Sports 1" }.isAdult)
     }
 
     @Test

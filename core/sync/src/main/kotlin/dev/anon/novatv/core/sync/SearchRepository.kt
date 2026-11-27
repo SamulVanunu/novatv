@@ -32,6 +32,9 @@ class SearchRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
+    /** +18 kanallar aramada da görünmez; film/dizi kendi puan süzgecini taşır. */
+    private val adults = AdultFilter(db, preferences)
+
     fun search(rawQuery: String): Flow<List<SearchHit>> {
         val query = SearchText.normalize(rawQuery.trim())
         if (query.isEmpty()) return flowOf(emptyList())
@@ -39,13 +42,14 @@ class SearchRepository(
         return combine(
             db.playlistDao().observeActive(),
             preferences.activeProfileId,
-        ) { active, profileId -> active.map { it.id } to profileId }
-            .flatMapLatest { (playlistIds, profileId) ->
+            adults.hideAdult,
+        ) { active, profileId, hideAdult -> Triple(active.map { it.id }, profileId, hideAdult) }
+            .flatMapLatest { (playlistIds, profileId, hideAdult) ->
                 if (playlistIds.isEmpty()) {
                     flowOf(emptyList())
                 } else {
                     combine(
-                        db.channelDao().search(playlistIds, query, profileId, LIMIT),
+                        db.channelDao().search(playlistIds, query, profileId, LIMIT, hideAdult),
                         db.libraryDao().searchMovies(playlistIds, query, LIMIT),
                         db.libraryDao().searchSeries(playlistIds, query, LIMIT),
                         db.epgDao().searchWithChannel(query, clock(), LIMIT),

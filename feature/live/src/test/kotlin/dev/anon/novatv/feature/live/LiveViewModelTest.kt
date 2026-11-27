@@ -10,6 +10,7 @@ import dev.anon.novatv.core.sync.ChannelRepository
 import dev.anon.novatv.core.sync.GroupItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -47,6 +48,23 @@ class LiveViewModelTest {
         )
         repository = FakeChannelRepository()
         viewModel = LiveViewModel(repository, preferences)
+    }
+
+    @Test
+    fun hiddenAdultCountReachesTheHeaderNote() = runTest(mainRule.dispatcher) {
+        repository.hiddenAdults.value = 2
+
+        val state = viewModel.state.first { it.hiddenAdultCount == 2 }
+
+        assertEquals("+18 içerik gizli · 2 kanal", state.adultNote)
+    }
+
+    @Test
+    fun noAdultNoteWithoutHiddenChannels() = runTest(mainRule.dispatcher) {
+        val state = viewModel.state.first { it.ready }
+
+        assertNull(state.adultNote)
+        assertEquals(0, state.hiddenAdultCount)
     }
 
     @Test
@@ -126,6 +144,21 @@ class LiveViewModelTest {
         assertNull(state.focusedChannel)
     }
 
+    @Test
+    fun selectedGroupThatVanishesFallsBackToAll() = runTest(mainRule.dispatcher) {
+        // Profil sınırı bir grubu gizlediğinde (ya da kaynak grubu düşürdüğünde)
+        // seçim o grupta kalırsa liste boş görünür ve nedeni anlaşılmaz.
+        viewModel.selectGroup("Spor")
+        assertEquals("Spor", viewModel.state.first { it.selectedGroup == "Spor" }.selectedGroup)
+
+        repository.setGroups(
+            listOf(GroupItem(key = "", label = "Tümü", count = 2), GroupItem(key = "Ulusal", label = "Ulusal", count = 2)),
+        )
+
+        val state = viewModel.state.first { it.selectedGroup == null }
+        assertEquals("Tümü", state.selectedGroupLabel)
+    }
+
     private fun TestScope.collectChannels() {
         backgroundScope.launch { viewModel.channels.collect { } }
         advanceUntilIdle()
@@ -143,11 +176,19 @@ class LiveViewModelTest {
 
         val filters = mutableListOf<ChannelFilter>()
 
-        private val groups = listOf(
-            GroupItem("", "Tümü", 3),
-            GroupItem("Spor", "Spor", 1),
-            GroupItem("Ulusal", "Ulusal", 2),
+        private val groupsFlow = MutableStateFlow(
+            listOf(
+                GroupItem("", "Tümü", 3),
+                GroupItem("Spor", "Spor", 1),
+                GroupItem("Ulusal", "Ulusal", 2),
+            ),
         )
+
+        val groups: List<GroupItem> get() = groupsFlow.value
+
+        fun setGroups(items: List<GroupItem>) {
+            groupsFlow.value = items
+        }
 
         private val channels = listOf(
             channel(1, "TRT 1", "Ulusal"),
@@ -155,7 +196,7 @@ class LiveViewModelTest {
             channel(3, "İstanbul TV", "Ulusal"),
         )
 
-        override fun groups(): Flow<List<GroupItem>> = flowOf(groups)
+        override fun groups(): Flow<List<GroupItem>> = groupsFlow
 
         override fun channels(filter: ChannelFilter): Flow<PagingData<Channel>> {
             filters += filter
@@ -168,6 +209,10 @@ class LiveViewModelTest {
         }
 
         override fun favoriteChannelIds(): Flow<Set<Long>> = flowOf(setOf(1L))
+
+        val hiddenAdults = MutableStateFlow(0)
+
+        override fun hiddenAdultCount(): Flow<Int> = hiddenAdults
 
         override suspend fun byId(id: Long): Channel? = channels.firstOrNull { it.id == id }
 

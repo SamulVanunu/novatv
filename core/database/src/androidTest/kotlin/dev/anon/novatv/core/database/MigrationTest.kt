@@ -4,13 +4,15 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * v1 → v2 migration'ı: dört yeni nullable kolon eklenir, mevcut kayıtlar korunur.
+ * Şema yükseltmeleri: v1 → v2 dört nullable kolon ekler, v2 → v3 +18 işareti
+ * için `channel.isAdult` ekler. Her iki durumda da mevcut kayıtlar korunur.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
@@ -57,6 +59,47 @@ class MigrationTest {
             assertTrue(cursor.moveToFirst())
             assertTrue(cursor.isNull(0))
             assertTrue(cursor.isNull(1))
+        }
+    }
+
+    @Test
+    fun migrate2To3AddsAdultFlagWithoutTouchingRows() {
+        helper.createDatabase(TEST_DB, 2).apply {
+            execSQL(
+                """
+                INSERT INTO playlist
+                    (id, type, name, baseUrl, username, epgUrl, userAgent, referer,
+                     isActive, sortOrder, lastSyncAt, syncState, syncIntervalHours, lastError)
+                VALUES (1, 'XTREAM', 'Panel', 'http://example.test', 'u', NULL, NULL, NULL,
+                        1, 0, NULL, 'OK', 24, NULL)
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO channel
+                    (id, playlistId, remoteId, number, name, nameNormalized, groupName,
+                     logoUrl, tvgId, hasArchive, archiveDays, streamFormat,
+                     streamUserAgent, streamReferer, syncToken)
+                VALUES (1, 1, '10', 1, 'TRT 1', 'trt 1', 'Ulusal',
+                        NULL, NULL, 0, 0, 'AUTO', NULL, NULL, 1)
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 3, true, MIGRATION_2_3)
+
+        // Eski kayıt kalır ve yetişkin olmayan kanal olarak okunur; ilk senkron
+        // panelin `is_adult` alanıyla doğru değeri yazar.
+        db.query("SELECT name, isAdult FROM channel").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("TRT 1", cursor.getString(0))
+            assertEquals(0, cursor.getInt(1))
+        }
+        // Yabancı anahtarlar yerinde: kanal kaynağına bağlı duruyor.
+        db.query("SELECT COUNT(*) FROM channel WHERE playlistId = 1").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
         }
     }
 

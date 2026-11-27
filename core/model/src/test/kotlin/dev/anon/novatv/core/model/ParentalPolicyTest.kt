@@ -40,6 +40,44 @@ class ParentalPolicyTest {
     }
 
     @Test
+    fun adultContentFollowsTheEighteenRule() {
+        // +18 içerik 18 yaşındaki içerik gibidir: sınır 18 veya sınır yoksa görünür.
+        assertFalse(ParentalPolicy.hidesAdult(limit = "18", kids = false))
+        assertFalse(ParentalPolicy.hidesAdult(limit = null, kids = false))
+        assertFalse(ParentalPolicy.hidesAdult(limit = "Yok", kids = false))
+        // Sınır 18'in altındaysa +18 içerik gizlenir.
+        assertTrue(ParentalPolicy.hidesAdult(limit = "7", kids = false))
+        assertTrue(ParentalPolicy.hidesAdult(limit = "13", kids = false))
+        // Çocuk profili sınırı 18 olsa bile +18 görmez.
+        assertTrue(ParentalPolicy.hidesAdult(limit = "18", kids = true))
+        assertTrue(ParentalPolicy.hidesAdult(limit = null, kids = true))
+    }
+
+    @Test
+    fun adultChannelPlaybackFollowsTheSameRule() {
+        assertFalse(ParentalPolicy.adultBlocked(isAdult = false, limit = "7", kids = false))
+        assertTrue(ParentalPolicy.adultBlocked(isAdult = true, limit = "7", kids = false))
+        assertFalse(ParentalPolicy.adultBlocked(isAdult = true, limit = null, kids = false))
+        assertFalse(ParentalPolicy.adultBlocked(isAdult = true, limit = "18", kids = false))
+        assertTrue(ParentalPolicy.adultBlocked(isAdult = true, limit = "18", kids = true))
+    }
+
+    @Test
+    fun adultMarkerRecognisesCommonGroupNames() {
+        assertTrue(AdultMarker.isAdultGroup("Yetişkin +18"))
+        assertTrue(AdultMarker.isAdultGroup("TR ADULT"))
+        assertTrue(AdultMarker.isAdultGroup("XXX | 24/7"))
+        assertTrue(AdultMarker.isAdultGroup("+18 Erotik"))
+        assertTrue(AdultMarker.isAdultGroup("18+"))
+        assertTrue(AdultMarker.isAdultGroup("Büyüklere Özel"))
+        assertFalse(AdultMarker.isAdultGroup("Ulusal"))
+        assertFalse(AdultMarker.isAdultGroup("Haber 18:00"))
+        assertFalse(AdultMarker.isAdultGroup("Çocuk"))
+        assertFalse(AdultMarker.isAdultGroup("Sinema 21"))
+        assertFalse(AdultMarker.isAdultGroup(""))
+    }
+
+    @Test
     fun kidsGenreFilterAllowsFamilyTitles() {
         assertTrue(ParentalPolicy.isKidsGenreAllowed(listOf("Animasyon")))
         assertTrue(ParentalPolicy.isKidsGenreAllowed(listOf("Çocuk", "Macera")))
