@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -98,6 +99,79 @@ class ProfileViewModelTest {
 
         assertNull(viewModel.state.value.pinTarget)
         assertEquals(1L, repository.activeId)
+
+        job.cancel()
+    }
+
+    @Test
+    fun editingProtectedProfileNeedsPinBeforeSave() = runTest(dispatcher) {
+        val job = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+
+        // Cihazda görüldü: PIN'li profilin formu PIN sorulmadan açılıyor ve
+        // "PIN'i kaldır" ile yaş sınırı düşürülebiliyordu. Kaydet PIN'e bağlı.
+        viewModel.update(locked, "Korumalı", null, null, false)
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.state.value.pinTarget?.id)
+        assertEquals("7", repository.byId(2L)?.maxRating)
+
+        viewModel.submitPin("0000")
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.pinError)
+        assertEquals("7", repository.byId(2L)?.maxRating)
+
+        viewModel.submitPin("1234")
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.pinTarget)
+        assertNull(repository.byId(2L)?.maxRating)
+        // PIN doğrulamak profil değiştirmemeli.
+        assertEquals(1L, repository.activeId)
+
+        job.cancel()
+    }
+
+    @Test
+    fun removingPinNeedsPin() = runTest(dispatcher) {
+        val job = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+
+        viewModel.removePin(locked)
+        advanceUntilIdle()
+        assertNotNull(repository.byId(2L)?.pinHash)
+
+        viewModel.submitPin("1234")
+        advanceUntilIdle()
+        assertNull(repository.byId(2L)?.pinHash)
+
+        job.cancel()
+    }
+
+    @Test
+    fun deletingProtectedProfileNeedsPin() = runTest(dispatcher) {
+        val job = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+
+        viewModel.delete(locked)
+        advanceUntilIdle()
+        assertNotNull(repository.byId(2L))
+
+        viewModel.cancelPin()
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.pinTarget)
+        assertNotNull(repository.byId(2L))
+
+        job.cancel()
+    }
+
+    @Test
+    fun unprotectedProfileChangesApplyImmediately() = runTest(dispatcher) {
+        val job = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+
+        viewModel.update(adult, "Yetişkin", null, "18", false)
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.pinTarget)
+        assertEquals("18", repository.byId(1L)?.maxRating)
 
         job.cancel()
     }

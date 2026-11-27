@@ -100,7 +100,11 @@ fun ProfilesScreen(
 
     state.pinTarget?.let { target ->
         PinDialog(
-            title = "${target.name} profiline geç",
+            title = if (state.pinPurpose == PinPurpose.CHANGE) {
+                "${target.name} · değişikliği onayla"
+            } else {
+                "${target.name} profiline geç"
+            },
             subtitle = "Bu profil PIN ile korunuyor",
             error = state.pinError,
             touch = window != NovaWindow.Expanded,

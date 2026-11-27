@@ -12,13 +12,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** PIN neden istendiği:_profile geçişi mi, korumalı bir profilde değişiklik mi. */
+enum class PinPurpose { SWITCH, CHANGE }
 
 data class ProfilesUiState(
     val profiles: List<Profile> = emptyList(),
     val activeId: Long? = null,
     val pinTarget: Profile? = null,
+    val pinPurpose: PinPurpose = PinPurpose.SWITCH,
     val pinError: Boolean = false,
     val message: String? = null,
 ) {
@@ -29,20 +32,33 @@ class ProfileViewModel(
     private val repository: ProfileRepository,
 ) : ViewModel() {
 
-    private val pinTarget = MutableStateFlow<Profile?>(null)
+    /** PIN bekleyen iş. */
+    private enum class Kind { SWITCH, UPDATE, REMOVE_PIN, DELETE }
+
+    private data class Pending(
+        val profile: Profile,
+        val kind: Kind,
+        val name: String = "",
+        val pin: String? = null,
+        val maxRating: String? = null,
+        val kids: Boolean = false,
+    )
+
+    private val pending = MutableStateFlow<Pending?>(null)
     private val pinError = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
 
     val state: StateFlow<ProfilesUiState> = combine(
         repository.observeAll(),
         repository.active(),
-        pinTarget,
+        pending,
         combine(pinError, message) { error, text -> error to text },
-    ) { profiles, active, target, status ->
+    ) { profiles, active, wait, status ->
         ProfilesUiState(
             profiles = profiles,
             activeId = active?.id,
-            pinTarget = target,
+            pinTarget = wait?.profile,
+            pinPurpose = if (wait?.kind == Kind.SWITCH) PinPurpose.SWITCH else PinPurpose.CHANGE,
             pinError = status.first,
             message = status.second,
         )
@@ -62,31 +78,7 @@ class ProfileViewModel(
     /** PIN varsa önce sor; yoksa hemen geç. */
     fun select(profile: Profile) {
         if (profile.id == state.value.activeId) return
-        if (profile.pinHash.isNullOrBlank()) {
-            switchTo(profile.id)
-        } else {
-            pinError.value = false
-            pinTarget.value = profile
-        }
-    }
-
-    fun submitPin(pin: String) {
-        val target = pinTarget.value ?: return
-        viewModelScope.launch {
-            val ok = runCatching { repository.verifyPin(target.id, pin) }.getOrDefault(false)
-            if (ok) {
-                pinTarget.value = null
-                pinError.value = false
-                switchTo(target.id)
-            } else {
-                pinError.value = true
-            }
-        }
-    }
-
-    fun cancelPin() {
-        pinTarget.value = null
-        pinError.value = false
+        guard(Pending(profile, Kind.SWITCH))
     }
 
     fun add(name: String, pin: String?, maxRating: String?, kids: Boolean) {
@@ -98,35 +90,30 @@ class ProfileViewModel(
     }
 
     fun update(profile: Profile, name: String, pin: String?, maxRating: String?, kids: Boolean) {
+        guard(Pending(profile, Kind.UPDATE, name, pin, maxRating, kids))
+    }
+
+    fun removePin(profile: Profile) = guard(Pending(profile, Kind.REMOVE_PIN))
+
+    fun delete(profile: Profile) = guard(Pending(profile, Kind.DELETE))
+
+    fun submitPin(pin: String) {
+        val wait = pending.value ?: return
         viewModelScope.launch {
-            runCatching {
-                repository.update(
-                    profile.copy(
-                        name = name,
-                        maxRating = maxRating,
-                        isKids = kids,
-                    ),
-                )
-                if (!pin.isNullOrBlank()) repository.setPin(profile.id, pin)
-            }.onSuccess { message.value = "Profil güncellendi" }
-                .onFailure { message.value = it.message ?: "Profil güncellenemedi" }
+            val ok = runCatching { repository.verifyPin(wait.profile.id, pin) }.getOrDefault(false)
+            if (!ok) {
+                pinError.value = true
+                return@launch
+            }
+            pending.value = null
+            pinError.value = false
+            run(wait)
         }
     }
 
-    fun removePin(profile: Profile) {
-        viewModelScope.launch {
-            runCatching { repository.setPin(profile.id, null) }
-                .onSuccess { message.value = "PIN kaldırıldı" }
-                .onFailure { message.value = it.message ?: "PIN kaldırılamadı" }
-        }
-    }
-
-    fun delete(profile: Profile) {
-        viewModelScope.launch {
-            runCatching { repository.delete(profile.id) }
-                .onSuccess { message.value = "Profil silindi" }
-                .onFailure { message.value = it.message ?: "Profil silinemedi" }
-        }
+    fun cancelPin() {
+        pending.value = null
+        pinError.value = false
     }
 
     fun clearMessage() {
@@ -136,10 +123,53 @@ class ProfileViewModel(
     /** Profil formundaki sınır seçenekleri; arayüz bu listeyi çizer. */
     fun limits(): List<String?> = listOf<String?>(null) + ParentalPolicy.LIMITS
 
-    private fun switchTo(id: Long) {
+    /**
+     * PIN ile korunan bir profil her değişiklikte doğrulanma ister. Eskiden
+     * yalnız profil değiştirmek PIN soruyordu; formu açıp "PIN'i kaldır"e
+     * basmak veya yaş sınırını düşürmek çocuk kilidini komple devreden
+     * çıkarıyordu. PIN'siz profiller eskisi gibi hemen geçer.
+     */
+    private fun guard(wait: Pending) {
+        if (wait.profile.pinHash.isNullOrBlank()) {
+            pending.value = null
+            pinError.value = false
+            run(wait)
+        } else {
+            pinError.value = false
+            pending.value = wait
+        }
+    }
+
+    private fun run(wait: Pending) {
         viewModelScope.launch {
-            runCatching { repository.setActive(id) }
-                .onFailure { message.value = it.message ?: "Profil değiştirilemedi" }
+            when (wait.kind) {
+                Kind.SWITCH ->
+                    runCatching { repository.setActive(wait.profile.id) }
+                        .onFailure { message.value = it.message ?: "Profil değiştirilemedi" }
+
+                Kind.UPDATE ->
+                    runCatching {
+                        repository.update(
+                            wait.profile.copy(
+                                name = wait.name,
+                                maxRating = wait.maxRating,
+                                isKids = wait.kids,
+                            ),
+                        )
+                        if (!wait.pin.isNullOrBlank()) repository.setPin(wait.profile.id, wait.pin)
+                    }.onSuccess { message.value = "Profil güncellendi" }
+                        .onFailure { message.value = it.message ?: "Profil güncellenemedi" }
+
+                Kind.REMOVE_PIN ->
+                    runCatching { repository.setPin(wait.profile.id, null) }
+                        .onSuccess { message.value = "PIN kaldırıldı" }
+                        .onFailure { message.value = it.message ?: "PIN kaldırılamadı" }
+
+                Kind.DELETE ->
+                    runCatching { repository.delete(wait.profile.id) }
+                        .onSuccess { message.value = "Profil silindi" }
+                        .onFailure { message.value = it.message ?: "Profil silinemedi" }
+            }
         }
     }
 
