@@ -350,10 +350,16 @@ private fun Pane(
             }
 
             if (channel != null) {
+                // Kutu doluyken düğme doğrudan görüntünün üstünde duruyor;
+                // şeffaf hap parlak yayında okunmuyordu (ekranda görüldü).
+                // Başlıktaki kadar aynı karartma katmanı düğmenin de arkasına.
                 NovaPill(
                     label = "Kanalı kaldır",
                     onClick = { onClear(index) },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(50)),
                     testTag = "multiwall-clear-$index",
                 )
             }

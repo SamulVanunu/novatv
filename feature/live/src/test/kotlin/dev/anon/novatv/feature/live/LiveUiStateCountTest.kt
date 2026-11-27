@@ -11,12 +11,14 @@ class LiveUiStateCountTest {
         favoritesOnly: Boolean = false,
         selectedGroup: String? = null,
         favoriteIds: Set<Long> = emptySet(),
+        query: String = "",
     ) = LiveUiState(
         groups = listOf(
             GroupItem(key = LiveUiState.ALL_GROUPS_KEY, label = "Tümü", count = 216),
             GroupItem(key = "Ulusal", label = "Ulusal", count = 37),
         ),
         selectedGroup = selectedGroup,
+        query = query,
         favoritesOnly = favoritesOnly,
         favoriteIds = favoriteIds,
     )
@@ -43,5 +45,14 @@ class LiveUiStateCountTest {
             state(favoritesOnly = true, selectedGroup = "Ulusal", favoriteIds = setOf(42L))
                 .visibleChannelCount,
         )
+    }
+
+    @Test
+    fun `arama sirasinda grup sayisi yazilmaz`() {
+        // Cihazda görüldü: "haber" yazınca listede dört kanal kaldı, başlık
+        // hâlâ "216 kanal" diyordu. Aramanın kaç sonuç verdiği başlıkta
+        // tutulmadığı için sayı bu durumda gösterilmez.
+        assertNull(state(query = "haber").visibleChannelCount)
+        assertEquals(216, state(query = "  ").visibleChannelCount)
     }
 }
